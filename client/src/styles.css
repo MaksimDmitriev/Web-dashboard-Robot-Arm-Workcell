@@ -1,0 +1,73 @@
+/* Plain CSS keeps the first lesson free of another UI framework. */
+:root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #24342f; background: #f5f6f2; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1120px; padding: 0 36px; margin: auto; }
+header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #d9dfd7; padding: 28px 0; }
+.brand { display: flex; align-items: center; gap: 10px; color: #205641; font-size: 28px; text-decoration: none; }
+.brand span { font-size: 15px; letter-spacing: 3px; font-weight: 750; }
+.environment, .eyebrow { font-size: 11px; letter-spacing: 1.5px; font-weight: 650; }
+.environment { border: 1px solid #cbd8cc; padding: 7px 10px; border-radius: 5px; color: #477155; }
+.intro { padding: 44px 0 22px; }
+.eyebrow { color: #587762; }
+h1 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -1.3px; margin: 15px 0 12px; font-weight: 650; }
+.intro > p:last-child { color: #68736a; font-size: 15px; }
+.demo-note { background: #ebeee5; border: 1px solid #dce2d2; border-radius: 6px; padding: 12px 16px; font-size: 12px; color: #5c6852; line-height: 1.6; }
+nav { display: flex; gap: 24px; align-items: center; margin-top: 26px; border-bottom: 1px solid #d9dfd7; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+nav button { border: 0; background: none; color: #6c776f; padding: 16px 0; font-size: 14px; border-bottom: 2px solid transparent; }
+nav button[aria-current] { color: #23593f; font-weight: 650; border-bottom-color: #23593f; }
+nav .refresh { margin-left: auto; font-size: 12px; }
+button:disabled { cursor: wait; opacity: .6; }
+:focus-visible { outline: 2px solid #427c5a; outline-offset: 4px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 19px; gap: 12px; }
+h2 { font-size: 19px; font-weight: 600; margin: 0; }
+.section-heading > span { font-size: 12px; color: #6c776f; }
+.crash-layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 22px; align-items: start; }
+.report-list { display: grid; gap: 12px; }
+.report, form, .metrics article, .table-wrap { background: #fff; border: 1px solid #dce1d8; border-radius: 8px; }
+.report { padding: 23px; }
+.report-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.platform { font-size: 11px; background: #eef1ec; padding: 5px 8px; border-radius: 4px; font-weight: 600; }
+time { color: #727b74; font-size: 11px; }
+h3 { font-size: 15px; font-weight: 600; margin: 18px 0 14px; overflow-wrap: anywhere; }
+summary { font-size: 12px; color: #567361; cursor: pointer; }
+pre { font-size: 11px; background: #f3f5f0; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
+form { padding: 24px; }
+form h3 { margin: 0; }
+form p { color: #6c776f; font-size: 12px; margin-bottom: 24px; }
+label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 17px; }
+label span { font-weight: 400; color: #788178; }
+input, select, textarea { display: block; width: 100%; border: 1px solid #d3dcd1; border-radius: 5px; padding: 10px; margin-top: 8px; background: #fdfefa; color: #24342f; font-size: 12px; }
+textarea { resize: vertical; }
+.primary { background: #285b41; color: white; border: 0; border-radius: 5px; width: 100%; padding: 12px; font-size: 12px; font-weight: 600; }
+.primary:hover { background: #1b4730; }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
+.metrics article { padding: 22px; }
+.metrics span { display: block; font-size: 12px; color: #6c776f; }
+.metrics strong { display: block; font-size: 32px; font-weight: 550; margin-top: 12px; }
+.success { color: #2d7953; }
+.failure { color: #ae4e38; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; text-align: left; border-collapse: collapse; font-size: 13px; }
+th { font-size: 11px; font-weight: 600; color: #6c776f; background: #fafbf8; }
+th, td { padding: 18px 22px; border-bottom: 1px solid #edf0e9; }
+tbody tr:last-child td { border-bottom: 0; }
+.badge { font-size: 11px; padding: 5px 9px; border-radius: 4px; display: inline-block; }
+.badge.success { background: #eaf3eb; }
+.badge.failure { background: #f9eee9; }
+.error { background: #f9eee9; color: #943e2a; padding: 14px; border-radius: 5px; font-size: 13px; }
+.notice { font-size: 13px; color: #2d7953; min-height: 16px; }
+.empty { padding: 18px; color: #6c776f; font-size: 13px; }
+footer { display: flex; justify-content: space-between; margin-top: 56px; padding: 22px 0; border-top: 1px solid #d9dfd7; color: #788178; font-size: 10px; letter-spacing: 1px; }
+@media (max-width: 700px) {
+  main { padding: 0 18px; }
+  .intro { padding-top: 28px; }
+  .crash-layout { grid-template-columns: 1fr; }
+  nav { gap: 18px; }
+  .report-meta { flex-wrap: wrap; }
+  .metrics { gap: 8px; }
+  .metrics article { padding: 16px 12px; }
+  th, td { padding: 14px; }
+}
