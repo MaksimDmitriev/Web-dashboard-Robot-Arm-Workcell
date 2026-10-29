@@ -99,4 +99,42 @@ npm run build  # Type-check and compile both applications
 
 The test API uses port 3101 and stops automatically. Frontend build files go to `client/dist`; backend JavaScript goes to `server/dist`. The build command compiles files; it does not set up production hosting. This first lesson is intended to run locally with `npm run dev`.
 
+## GitHub Actions — the small CI pipeline
+
+**CI (continuous integration)** means GitHub automatically checks the code on a temporary computer. Our entire pipeline is in `.github/workflows/ci.yml`, with one job and the same checks for every trigger:
+
+- Every push to any branch, and every opened or updated pull request.
+- Nightly, scheduled for **02:17 Singapore time**. GitHub uses UTC here, so the cron expression is `17 18 * * *`. Scheduled runs use the default branch and may start later when GitHub is busy.
+- Manually: open the repository's **Actions → CI → Run workflow** on GitHub.
+
+| Workflow part | What it means |
+| --- | --- |
+| `on` | Events that start the workflow. `workflow_dispatch` enables the manual button. |
+| `permissions: contents: read` | The job can read the repository; it does not need write access. |
+| `jobs.check` | Our single job, a sequence of steps on one computer. |
+| `runs-on: ubuntu-latest` | GitHub supplies a fresh Linux runner. |
+| `timeout-minutes: 10` | Stop the job if it gets stuck for ten minutes. |
+| `uses: actions/checkout@v7` | A reusable action downloads our source code. Credentials are not kept after checkout. |
+| `uses: actions/setup-node@v7` | Another action installs Node 24 and caches npm downloads to speed up later runs. |
+| `run: npm ci` | Install the exact dependency versions from `package-lock.json`, without rewriting it. |
+| `git show --format= --check HEAD` | Check the checked-out commit for whitespace mistakes such as trailing spaces. |
+| `run: npm run build` | First run the existing TypeScript static analysis for both apps, then compile them. |
+| `run: npm test` | Start a separate API, test real HTTP requests, then stop it. |
+
+**Static analysis** checks code without running the application: here it is TypeScript's strict type checking through `npm run check`, which `npm run build` already runs. There is no separate ESLint or formatting framework in this first setup.
+
+Steps run from top to bottom. A failed step makes the job fail and skips later steps. Open a run in the **Actions** tab and click the failed step to see its error. Pushes to a branch with an open pull request can create both a push run and a pull-request run.
+
+The nightly run repeats these same checks against the locked dependencies; it does not update packages. This workflow checks the project but does not deploy it. Requiring a passing check before merging is a separate repository setting, not something this file enables.
+
+To run the application checks yourself:
+
+```sh
+npm ci
+npm run build
+npm test
+```
+
+GitHub's reference: [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax).
+
 Official learning references: [React](https://react.dev/learn), [Vite](https://vite.dev/guide/), [NestJS first steps](https://docs.nestjs.com/first-steps).
