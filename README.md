@@ -89,8 +89,6 @@ curl -X POST http://127.0.0.1:3001/api/crashes \
 
 Click **Refresh** in the page to see a report added through `curl`.
 
-For copy-and-paste macOS commands covering every route, validation errors, missing routes, oversized requests, and connection failures, see [the curl testing guide](docs/API-CURL.md). It also explains how to reproduce an HTTP 500 with a temporary local code edit.
-
 ## Check your changes
 
 ```sh
