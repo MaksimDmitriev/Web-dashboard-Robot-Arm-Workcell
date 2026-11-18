@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTheme } from './theme';
 
 type Crash = {
   id: string;
@@ -32,6 +33,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState('');
+  const { theme, toggleTheme } = useTheme();
 
   async function loadReports() {
     setLoading(true);
@@ -79,6 +81,10 @@ export default function App() {
         <header className="page-header">
           <span className="header-brand">Workcell</span>
           <h1 className="header-title">{title}</h1>
+          {/* A toggle button: the name stays "Dark theme" and aria-pressed says whether it is on. The icon shows the theme a click switches to. */}
+          <button className="theme-toggle" aria-label="Dark theme" aria-pressed={theme === 'dark'} title="Dark theme" onClick={toggleTheme}>
+            <span className={`icon icon-${theme === 'dark' ? 'light' : 'dark'}-mode`} aria-hidden="true" />
+          </button>
           {/* aria-disabled, not disabled: a disabled button drops keyboard focus to the page body. */}
           <button className="refresh" aria-disabled={loading} onClick={() => { if (!loading) void loadReports(); }}>Refresh</button>
         </header>
