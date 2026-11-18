@@ -5,7 +5,7 @@ A small local application for learning full-stack development. It has two sectio
 - **Command history:** see six sample commands with their time, source, and result.
 - **Crashes:** see sample Android/iOS crash reports. Add a test report through the API (see [API reference](#api-reference)).
 
-The page follows your operating system's light or dark mode and adapts to desktop, tablet, and phone widths.
+The page starts in your operating system's light or dark mode; the moon/sun button in the header switches theme and remembers your choice in the browser. It adapts to desktop, tablet, and phone widths.
 
 All initial records are fictional. New reports live in backend memory: refreshing the browser retains them, but restarting the backend resets them. There is no robot connection or automatic mobile crash collection yet.
 
@@ -64,9 +64,10 @@ PostgreSQL, Prisma, Docker, authentication, and live updates are deferred. The n
 1. **`server/sample-data.ts`** — the data shapes and sample records.
 2. **`server/main.ts`** — the API. `@Get` reads data, `@Post` accepts data, `@Controller` groups routes, and `@Module` registers the controller. The final function starts the server.
 3. **`client/src/App.tsx`** — the page. Types describe records, `useState` remembers values, `useEffect` loads reports initially, and `loadReports` talks to the API. The returned JSX describes the screen. `{...}` inside JSX inserts JavaScript values.
-4. **`client/src/main.tsx`** — mounts the React component in the HTML page. `StrictMode` adds development checks; it can run the initial loading effect twice during development.
-5. **`client/src/styles.css`** — colors for light and dark mode, the desktop layout, and the tablet and phone layouts. The icons in `client/src/assets/icons` come from the Figma design.
-6. **`client/vite.config.mts`**, both **`tsconfig.json`** files, and **`package.json`** — development tooling, compiler options, and terminal commands.
+4. **`client/src/theme.ts`** — the theme switch. A custom hook (`useTheme`) picks the starting theme, saves the person's choice in `localStorage`, and sets `data-theme` on the page so the CSS can follow it.
+5. **`client/src/main.tsx`** — mounts the React component in the HTML page. `StrictMode` adds development checks; it can run the initial loading effect twice during development.
+6. **`client/src/styles.css`** — colors for light and dark mode (`light-dark()` picks one of each pair), the desktop layout, and the tablet and phone layouts. The icons in `client/src/assets/icons` come from the Figma design; the theme icons are Material Symbols.
+7. **`client/vite.config.mts`**, both **`tsconfig.json`** files, and **`package.json`** — development tooling, compiler options, and terminal commands.
 
 We keep the routes together in one backend file for now. There is no separate service layer because the methods only manipulate small arrays. We can introduce a service when database logic gives it a clear purpose. The browser types describe the API's expected response; TypeScript does not validate network responses at runtime. The server explicitly validates incoming reports.
 

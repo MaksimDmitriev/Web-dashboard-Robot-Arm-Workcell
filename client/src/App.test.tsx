@@ -19,8 +19,20 @@ function mockApi() {
   return fetchMock;
 }
 
+// jsdom has no matchMedia, so tests that care about the system theme supply one.
+function mockSystemTheme(dark: boolean) {
+  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+    matches: dark && query === '(prefers-color-scheme: dark)',
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
+  delete document.documentElement.dataset.theme;
 });
 
 describe('App', () => {
@@ -71,5 +83,46 @@ describe('App', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
     expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+});
+
+describe('theme switch', () => {
+  it('starts in the operating system theme', () => {
+    mockApi();
+    mockSystemTheme(true);
+    render(<App />);
+
+    expect(screen.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+  });
+
+  it('switches between light and dark and remembers the choice', async () => {
+    mockApi();
+    mockSystemTheme(false);
+    const user = userEvent.setup();
+    render(<App />);
+    const toggle = screen.getByRole('button', { name: 'Dark theme' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(localStorage.getItem('theme')).toBe('dark');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(localStorage.getItem('theme')).toBe('light');
+  });
+
+  it('uses a saved choice over the operating system theme', () => {
+    mockApi();
+    mockSystemTheme(true);
+    localStorage.setItem('theme', 'light');
+    render(<App />);
+
+    expect(screen.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
   });
 });
