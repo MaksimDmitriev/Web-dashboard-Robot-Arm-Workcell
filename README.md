@@ -2,8 +2,10 @@
 
 A small local application for learning full-stack development. It has two sections:
 
-- **Crash reports:** read sample Android/iOS reports, expand stack traces, and add a test report.
-- **Command results:** see three sample commands and their successful/failed totals.
+- **Command history:** see six sample commands with their time, source, and result.
+- **Crashes:** see sample Android/iOS crash reports. Add a test report through the API (see [API reference](#api-reference)).
+
+The page follows your operating system's light or dark mode and adapts to desktop, tablet, and phone widths.
 
 All initial records are fictional. New reports live in backend memory: refreshing the browser retains them, but restarting the backend resets them. There is no robot connection or automatic mobile crash collection yet.
 
@@ -35,12 +37,12 @@ TypeScript arrays in backend memory
 
 The **frontend** runs in the browser and displays data. The **backend** runs separately in Node.js, validates input, and stores data. They communicate with HTTP requests containing JSON (plain text representing objects and arrays).
 
-When you add a report:
+When you add a report with `curl`:
 
-1. React prevents the form's normal page reload and reads its fields.
-2. `fetch` sends a `POST /api/crashes` request with a JSON body.
-3. Nest routes it to `addCrash`, which validates the fields and supplies an ID and timestamp.
-4. The API returns the new report. React puts it at the top of its list and redraws the screen.
+1. `curl` sends a `POST /api/crashes` request with a JSON body.
+2. Nest routes it to `addCrash`, which validates the fields and supplies an ID and timestamp.
+3. The API puts the new report at the top of its list and returns it.
+4. When you click **Refresh**, React fetches `/api/crashes` again and redraws the table.
 
 The proxy forwards browser requests to the backend. This keeps the frontend code using `/api/...` without requiring cross-origin configuration for this local lesson.
 
@@ -61,9 +63,9 @@ PostgreSQL, Prisma, Docker, authentication, and live updates are deferred. The n
 
 1. **`server/sample-data.ts`** — the data shapes and sample records.
 2. **`server/main.ts`** — the API. `@Get` reads data, `@Post` accepts data, `@Controller` groups routes, and `@Module` registers the controller. The final function starts the server.
-3. **`client/src/App.tsx`** — the page. Types describe records, `useState` remembers values, `useEffect` loads reports initially, and the two async functions talk to the API. The returned JSX describes the screen. `{...}` inside JSX inserts JavaScript values.
+3. **`client/src/App.tsx`** — the page. Types describe records, `useState` remembers values, `useEffect` loads reports initially, and `loadReports` talks to the API. The returned JSX describes the screen. `{...}` inside JSX inserts JavaScript values.
 4. **`client/src/main.tsx`** — mounts the React component in the HTML page. `StrictMode` adds development checks; it can run the initial loading effect twice during development.
-5. **`client/src/styles.css`** — appearance and the smaller-screen layout.
+5. **`client/src/styles.css`** — colors for light and dark mode, the desktop layout, and the tablet and phone layouts. The icons in `client/src/assets/icons` come from the Figma design.
 6. **`client/vite.config.mts`**, both **`tsconfig.json`** files, and **`package.json`** — development tooling, compiler options, and terminal commands.
 
 We keep the routes together in one backend file for now. There is no separate service layer because the methods only manipulate small arrays. We can introduce a service when database logic gives it a clear purpose. The browser types describe the API's expected response; TypeScript does not validate network responses at runtime. The server explicitly validates incoming reports.

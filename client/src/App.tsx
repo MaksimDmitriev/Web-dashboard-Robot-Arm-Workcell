@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
 
 type Crash = {
   id: string;
@@ -8,18 +7,31 @@ type Crash = {
   stackTrace: string;
   createdAt: string;
 };
-type Command = { id: string; name: string; platform: string; status: 'success' | 'failure' };
+type Command = {
+  id: string;
+  name: string;
+  platform: string;
+  status: 'success' | 'failure';
+  createdAt: string;
+};
+type Tab = 'commands' | 'crashes';
+
+const tabTitles: Record<Tab, string> = { commands: 'Command history', crashes: 'Crashes' };
+
+// en-GB formats 24-hour times (15:04:18) and short dates (12 Nov 2026) in the viewer's time zone.
+const formatTime = (iso: string) => new Date(iso).toLocaleTimeString('en-GB');
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
 
 export default function App() {
   // State is the information React remembers between screen updates.
-  const [tab, setTab] = useState<'crashes' | 'commands'>('crashes');
+  const [tab, setTab] = useState<Tab>('commands');
   const [crashes, setCrashes] = useState<Crash[]>([]);
   const [commands, setCommands] = useState<Command[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   async function loadReports() {
     setLoading(true);
@@ -42,97 +54,75 @@ export default function App() {
   // An effect runs after React first displays the page.
   useEffect(() => { void loadReports(); }, []);
 
-  async function addCrash(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    setSaving(true);
-    setError('');
-    setNotice('');
-    try {
-      const response = await fetch('/api/crashes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(fields)),
-      });
-      if (!response.ok) {
-        const problem = await response.json();
-        throw new Error(problem.message ?? 'Could not save the report.');
-      }
-      const crash: Crash = await response.json();
-      setCrashes((previous) => [crash, ...previous]);
-      form.reset();
-      setNotice('Crash report added.');
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Could not save the report.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const successful = commands.filter((command) => command.status === 'success').length;
-  const failed = commands.filter((command) => command.status === 'failure').length;
+  const title = tabTitles[tab];
+  // Both lists arrive newest first, so the first record has the latest date.
+  const latest = (tab === 'commands' ? commands : crashes)[0]?.createdAt;
 
   return (
-    <main>
-      <header>
-        <a className="brand" href="/">◈ <span>WORKCELL</span></a>
-        <span className="environment">LOCAL DEMO</span>
-      </header>
-      <section className="intro">
-        <p className="eyebrow">ROBOT ARM / OBSERVABILITY</p>
-        <h1>A closer look at your workcell.</h1>
-        <p>Explore crash reports and command results in one place.</p>
-      </section>
-      <div className="demo-note">Sample data · No robot connected · Added reports reset when the API restarts.</div>
-      <nav aria-label="Dashboard sections">
-        <button aria-current={tab === 'crashes' ? 'page' : undefined} onClick={() => setTab('crashes')}>Crash reports</button>
-        <button aria-current={tab === 'commands' ? 'page' : undefined} onClick={() => setTab('commands')}>Command results</button>
-        <button className="refresh" onClick={loadReports} disabled={loading || saving}>{loading ? 'Loading…' : 'Refresh'}</button>
-      </nav>
-      {error && <p className="error" role="alert">{error}</p>}
-      <p className="notice" role="status">{notice}</p>
-      {loading ? <p role="status">Loading reports…</p> : !hasLoaded ? null : tab === 'crashes' ? (
-        <section aria-labelledby="crash-heading">
-          <div className="section-heading"><h2 id="crash-heading">Crash reports</h2><span>{crashes.length} reports</span></div>
-          <div className="crash-layout">
-            <div className="report-list">
-              {crashes.length === 0 && <p className="empty">No crash reports yet.</p>}
-              {crashes.map((crash) => (
-                <article className="report" key={crash.id}>
-                  <div className="report-meta"><span className="platform">{crash.platform}</span><time dateTime={crash.createdAt}>{new Date(crash.createdAt).toLocaleString()}</time></div>
-                  <h3>{crash.message}</h3>
-                  {crash.stackTrace && <details><summary>View stack trace</summary><pre>{crash.stackTrace}</pre></details>}
-                </article>
-              ))}
-            </div>
-            <form onSubmit={addCrash}>
-              <h3>Add a test report</h3>
-              <p>Try sending a crash to the API.</p>
-              <label>Platform<select name="platform"><option>Android</option><option>iOS</option></select></label>
-              <label>Error message<input name="message" placeholder="e.g. Robot connection timed out" required maxLength={200} /></label>
-              <label>Stack trace <span>(optional)</span><textarea name="stackTrace" placeholder="Paste a test stack trace" maxLength={5000} rows={4} /></label>
-              <button className="primary" disabled={saving || loading}>{saving ? 'Adding…' : 'Add crash report'}</button>
-            </form>
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="icon icon-build" aria-hidden="true" />
+          <span className="brand-name">Workcell</span>
+        </div>
+        <nav aria-label="Dashboard sections">
+          {(Object.keys(tabTitles) as Tab[]).map((id) => (
+            <button key={id} className="nav-item" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+              <span className="nav-indicator"><span className={`icon icon-${id}`} aria-hidden="true" /></span>
+              <span>{tabTitles[id]}</span>
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <main>
+        {/* Wide screens show the page title here; narrow screens show the brand and move the title below. */}
+        <header className="page-header">
+          <span className="header-brand">Workcell</span>
+          <h1 className="header-title">{title}</h1>
+          <button className="refresh" onClick={loadReports} disabled={loading}>Refresh</button>
+        </header>
+        <div className="content">
+          <div className="page-context">
+            <h1 className="context-title">{title}</h1>
+            <p>Sample data{latest && ` · ${formatDate(latest)}`}</p>
           </div>
-        </section>
-      ) : (
-        <section aria-labelledby="command-heading">
-          <div className="section-heading"><h2 id="command-heading">Command results</h2><span>Sample activity</span></div>
-          <div className="metrics">
-            <article><span>Total commands</span><strong>{commands.length}</strong></article>
-            <article><span>Successful</span><strong className="success">{successful}</strong></article>
-            <article><span>Failed</span><strong className="failure">{failed}</strong></article>
-          </div>
-          <div className="table-wrap"><table>
-            <thead><tr><th>Command</th><th>Source</th><th>Result</th></tr></thead>
-            <tbody>{commands.map((command) => (
-              <tr key={command.id}><td>{command.name}</td><td>{command.platform}</td><td><span className={`badge ${command.status}`}>{command.status === 'success' ? 'Successful' : 'Failed'}</span></td></tr>
-            ))}</tbody>
-          </table>{commands.length === 0 && <p className="empty">No commands yet.</p>}</div>
-        </section>
-      )}
-      <footer>ROBOT ARM WORKCELL <span>Learning build / 01</span></footer>
-    </main>
+          {error && <p className="error" role="alert">{error}</p>}
+          {loading ? <p className="status" role="status">Loading reports…</p> : !hasLoaded ? null : tab === 'commands' ? (
+            <section className="panel" aria-labelledby="panel-title">
+              <div className="panel-heading"><h2 id="panel-title">Recent commands</h2><span>{count(commands.length, 'command', 'commands')}</span></div>
+              {commands.length === 0 ? <p className="empty">No commands yet.</p> : (
+                <table>
+                  <thead><tr><th className="time">Time</th><th className="title">Command</th><th className="source">Source</th><th className="result">Result</th></tr></thead>
+                  <tbody>{commands.map((command) => (
+                    <tr key={command.id}>
+                      <td className="time"><time dateTime={command.createdAt}>{formatTime(command.createdAt)}</time></td>
+                      <td className="title">{command.name}</td>
+                      <td className="source">{command.platform}</td>
+                      <td className="result"><span className={`badge ${command.status}`}>{command.status === 'success' ? 'Successful' : 'Failed'}</span></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              )}
+            </section>
+          ) : (
+            <section className="panel" aria-labelledby="panel-title">
+              <div className="panel-heading"><h2 id="panel-title">Recent crashes</h2><span>{count(crashes.length, 'crash', 'crashes')}</span></div>
+              {crashes.length === 0 ? <p className="empty">No crashes yet.</p> : (
+                <table>
+                  <thead><tr><th className="time">Time</th><th className="source">Source</th><th className="title">Error</th></tr></thead>
+                  <tbody>{crashes.map((crash) => (
+                    <tr key={crash.id}>
+                      <td className="time"><time dateTime={crash.createdAt}>{formatTime(crash.createdAt)}</time></td>
+                      <td className="source">{crash.platform}</td>
+                      <td className="title">{crash.message}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              )}
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }
