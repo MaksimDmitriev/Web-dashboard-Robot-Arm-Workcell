@@ -11,7 +11,9 @@
     "build": "npm run check && vite build --config client/vite.config.mts && tsc -p server",
     "test": "npm run test:api && npm run test:client",
     "test:api": "tsc -p server && node --test server/api.test.mjs",
-    "test:client": "vitest run --config client/vite.config.mts"
+    "test:client": "vitest run --config client/vite.config.mts",
+    "test:e2e": "playwright test",
+    "test:e2e:docker": "sh e2e/docker.sh"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -23,6 +25,7 @@
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

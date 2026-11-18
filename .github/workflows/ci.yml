@@ -40,3 +40,33 @@ jobs:
 
       - name: Test the API and the React page
         run: npm test
+
+  e2e:
+    name: End-to-end tests and screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The same image as e2e/docker.sh, so screenshots match the committed baselines.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+
+    steps:
+      - name: Download the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run Playwright tests
+        run: npx playwright test
+
+      - name: Upload the report and screenshot diffs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
