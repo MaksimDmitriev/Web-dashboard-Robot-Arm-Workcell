@@ -13,6 +13,7 @@
   --outline-variant: #cbd5e1;
   --nav-selected: #ecfeff; /* primaryContainer */
   --hover: color-mix(in srgb, var(--on-surface) 8%, transparent);
+  --focus: #0e7490; /* Focus ring: at least 3:1 against every surface (WCAG 1.4.11); primary is only 2.4:1 on white. */
   --success-surface: #dcfce7;
   --success-content: #166534;
   --failure-surface: #fee2e2;
@@ -34,6 +35,7 @@
     --on-surface-variant: #94a3b8;
     --outline-variant: #222a33;
     --nav-selected: #1f2832; /* surfaceVariant */
+    --focus: #67e8f9;
     --success-surface: #052e16;
     --success-content: #86efac;
     --failure-surface: #450a0a;
@@ -45,8 +47,8 @@
 body { margin: 0; }
 h1, h2, p { margin: 0; }
 button { font: inherit; color: inherit; cursor: pointer; }
-button:disabled { cursor: wait; opacity: .6; }
-:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+button[aria-disabled="true"] { cursor: wait; opacity: .6; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Icons are the Figma SVGs used as masks, so CSS can color them for each theme. */
 .icon { flex: none; width: 24px; height: 24px; background-color: currentColor; mask-position: center; mask-repeat: no-repeat; mask-size: contain; }
@@ -79,7 +81,7 @@ nav { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .header-title, .context-title { font-size: 22px; font-weight: 600; line-height: 28px; }
 .header-title { display: none; }
 .refresh { min-width: 112px; height: 40px; padding: 0 24px; border: 0; border-radius: 20px; background: var(--primary); color: var(--on-primary); font-size: 14px; font-weight: 500; line-height: 20px; letter-spacing: .3px; }
-.refresh:hover:not(:disabled) { background: color-mix(in srgb, var(--primary), var(--on-primary) 8%); }
+.refresh:hover:not([aria-disabled="true"]) { background: color-mix(in srgb, var(--primary), var(--on-primary) 8%); }
 .content { display: flex; flex-direction: column; gap: 24px; padding: 24px 16px 32px; }
 .page-context { display: flex; flex-direction: column; gap: 8px; }
 .page-context p, .panel-heading span, td.time { color: var(--on-surface-variant); font-size: 12px; line-height: 16px; letter-spacing: .4px; }

@@ -79,7 +79,8 @@ export default function App() {
         <header className="page-header">
           <span className="header-brand">Workcell</span>
           <h1 className="header-title">{title}</h1>
-          <button className="refresh" onClick={loadReports} disabled={loading}>Refresh</button>
+          {/* aria-disabled, not disabled: a disabled button drops keyboard focus to the page body. */}
+          <button className="refresh" aria-disabled={loading} onClick={() => { if (!loading) void loadReports(); }}>Refresh</button>
         </header>
         <div className="content">
           <div className="page-context">

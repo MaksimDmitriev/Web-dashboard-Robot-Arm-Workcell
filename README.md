@@ -115,6 +115,8 @@ npm run test:e2e:docker                         # Compare with the baselines
 npm run test:e2e:docker -- --update-snapshots   # Record new baselines after an intended change
 ```
 
+`e2e/accessibility.spec.ts` runs the same Playwright setup with [axe-core](https://github.com/dequelabs/axe-core), the engine behind the accessibility checks in Chrome DevTools and Lighthouse. It audits both pages at every size and theme against WCAG 2.2 A and AA plus axe's best practices, and fails on any violation. Automated tools can't judge everything, so it also checks by hand-written test that **Refresh** keeps keyboard focus while it loads. The audit found two problems, both fixed: the cyan focus ring had too little contrast on white (2.4:1, below the 3:1 minimum), and a `disabled` Refresh button dropped keyboard focus to the page.
+
 Review new screenshots before committing them. When a test fails, open `test-results` to see the expected, actual and difference images. The image tag in `e2e/docker.sh` and `.github/workflows/ci.yml` must match the installed `@playwright/test` version.
 
 Frontend build files go to `client/dist`; backend JavaScript goes to `server/dist`. The build command compiles files; it does not set up production hosting. This first lesson is intended to run locally with `npm run dev`.
