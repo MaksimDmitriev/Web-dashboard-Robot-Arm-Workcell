@@ -38,5 +38,5 @@ jobs:
       - name: Static analysis and build
         run: npm run build
 
-      - name: Test the API
+      - name: Test the API and the React page
         run: npm test

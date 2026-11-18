@@ -95,11 +95,16 @@ Click **Refresh** in the page to see a report added through `curl`.
 
 ```sh
 npm run check   # Type-check frontend and backend
-npm test        # Start an isolated API and test HTTP reads, writes, and validation
+npm test        # Run the API tests, then the React component tests
 npm run build  # Type-check and compile both applications
 ```
 
-The test API uses port 3101 and stops automatically. Frontend build files go to `client/dist`; backend JavaScript goes to `server/dist`. The build command compiles files; it does not set up production hosting. This first lesson is intended to run locally with `npm run dev`.
+`npm test` runs two suites; each also runs on its own:
+
+- `npm run test:api` starts an isolated API and tests HTTP reads, writes, and validation. The test API uses port 3101 and stops automatically.
+- `npm run test:client` renders the React page in jsdom (a simulated browser) with Vitest and React Testing Library. A fake `fetch` answers instead of the API, so the tests check behaviour such as switching tabs, the error message, and **Refresh**. They are in `client/src/App.test.tsx`.
+
+Frontend build files go to `client/dist`; backend JavaScript goes to `server/dist`. The build command compiles files; it does not set up production hosting. This first lesson is intended to run locally with `npm run dev`.
 
 ## GitHub Actions — the small CI pipeline
 
@@ -121,7 +126,7 @@ The test API uses port 3101 and stops automatically. Frontend build files go to 
 | `run: npm ci` | Install the exact dependency versions from `package-lock.json`, without rewriting it. |
 | `git show --format= --check HEAD` | Check the checked-out commit for whitespace mistakes such as trailing spaces. |
 | `run: npm run build` | First run the existing TypeScript static analysis for both apps, then compile them. |
-| `run: npm test` | Start a separate API, test real HTTP requests, then stop it. |
+| `run: npm test` | Start a separate API and test real HTTP requests, then run the React component tests. |
 
 **Static analysis** checks code without running the application: here it is TypeScript's strict type checking through `npm run check`, which `npm run build` already runs. There is no separate ESLint or formatting framework in this first setup.
 
