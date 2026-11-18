@@ -44,10 +44,12 @@ after(async () => {
 test('lists sample reports and both command outcomes', async () => {
   const crashes = await fetch(`${baseUrl}/crashes`);
   assert.equal(crashes.status, 200);
-  assert.equal((await crashes.json()).length, 2);
+  assert.equal((await crashes.json()).length, 4);
   const commands = await fetch(`${baseUrl}/commands`);
   assert.equal(commands.status, 200);
-  assert.deepEqual((await commands.json()).map((command) => command.status), ['success', 'success', 'failure']);
+  const records = await commands.json();
+  assert.deepEqual(records.map((command) => command.status), ['success', 'failure', 'success', 'success', 'success', 'failure']);
+  assert.ok(records.every((command) => Number.isFinite(Date.parse(command.createdAt))));
 });
 
 test('creates a crash and returns it on the next read', async () => {

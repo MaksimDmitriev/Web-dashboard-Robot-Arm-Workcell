@@ -2,8 +2,10 @@
 
 A small local application for learning full-stack development. It has two sections:
 
-- **Crash reports:** read sample Android/iOS reports, expand stack traces, and add a test report.
-- **Command results:** see three sample commands and their successful/failed totals.
+- **Command history:** see six sample commands with their time, source, and result.
+- **Crashes:** see sample Android/iOS crash reports. Add a test report through the API (see [API reference](#api-reference)).
+
+The page follows your operating system's light or dark mode and adapts to desktop, tablet, and phone widths.
 
 All initial records are fictional. New reports live in backend memory: refreshing the browser retains them, but restarting the backend resets them. There is no robot connection or automatic mobile crash collection yet.
 
@@ -35,12 +37,12 @@ TypeScript arrays in backend memory
 
 The **frontend** runs in the browser and displays data. The **backend** runs separately in Node.js, validates input, and stores data. They communicate with HTTP requests containing JSON (plain text representing objects and arrays).
 
-When you add a report:
+When you add a report with `curl`:
 
-1. React prevents the form's normal page reload and reads its fields.
-2. `fetch` sends a `POST /api/crashes` request with a JSON body.
-3. Nest routes it to `addCrash`, which validates the fields and supplies an ID and timestamp.
-4. The API returns the new report. React puts it at the top of its list and redraws the screen.
+1. `curl` sends a `POST /api/crashes` request with a JSON body.
+2. Nest routes it to `addCrash`, which validates the fields and supplies an ID and timestamp.
+3. The API puts the new report at the top of its list and returns it.
+4. When you click **Refresh**, React fetches `/api/crashes` again and redraws the table.
 
 The proxy forwards browser requests to the backend. This keeps the frontend code using `/api/...` without requiring cross-origin configuration for this local lesson.
 
@@ -61,9 +63,9 @@ PostgreSQL, Prisma, Docker, authentication, and live updates are deferred. The n
 
 1. **`server/sample-data.ts`** — the data shapes and sample records.
 2. **`server/main.ts`** — the API. `@Get` reads data, `@Post` accepts data, `@Controller` groups routes, and `@Module` registers the controller. The final function starts the server.
-3. **`client/src/App.tsx`** — the page. Types describe records, `useState` remembers values, `useEffect` loads reports initially, and the two async functions talk to the API. The returned JSX describes the screen. `{...}` inside JSX inserts JavaScript values.
+3. **`client/src/App.tsx`** — the page. Types describe records, `useState` remembers values, `useEffect` loads reports initially, and `loadReports` talks to the API. The returned JSX describes the screen. `{...}` inside JSX inserts JavaScript values.
 4. **`client/src/main.tsx`** — mounts the React component in the HTML page. `StrictMode` adds development checks; it can run the initial loading effect twice during development.
-5. **`client/src/styles.css`** — appearance and the smaller-screen layout.
+5. **`client/src/styles.css`** — colors for light and dark mode, the desktop layout, and the tablet and phone layouts. The icons in `client/src/assets/icons` come from the Figma design.
 6. **`client/vite.config.mts`**, both **`tsconfig.json`** files, and **`package.json`** — development tooling, compiler options, and terminal commands.
 
 We keep the routes together in one backend file for now. There is no separate service layer because the methods only manipulate small arrays. We can introduce a service when database logic gives it a clear purpose. The browser types describe the API's expected response; TypeScript does not validate network responses at runtime. The server explicitly validates incoming reports.
@@ -93,15 +95,35 @@ Click **Refresh** in the page to see a report added through `curl`.
 
 ```sh
 npm run check   # Type-check frontend and backend
-npm test        # Start an isolated API and test HTTP reads, writes, and validation
+npm test        # Run the API tests, then the React component tests
 npm run build  # Type-check and compile both applications
 ```
 
-The test API uses port 3101 and stops automatically. Frontend build files go to `client/dist`; backend JavaScript goes to `server/dist`. The build command compiles files; it does not set up production hosting. This first lesson is intended to run locally with `npm run dev`.
+`npm test` runs two suites; each also runs on its own:
+
+- `npm run test:api` starts an isolated API and tests HTTP reads, writes, and validation. The test API uses port 3101 and stops automatically.
+- `npm run test:client` renders the React page in jsdom (a simulated browser) with Vitest and React Testing Library. A fake `fetch` answers instead of the API, so the tests check behaviour such as switching tabs, the error message, and **Refresh**. They are in `client/src/App.test.tsx`.
+
+### End-to-end tests and screenshots
+
+`e2e/dashboard.spec.ts` uses Playwright to open the real app (Vite and the API) in Chromium at the three Figma sizes (390, 1024 and 1440 px wide), in light and dark mode. It checks both pages and compares a full-page screenshot of each with the baselines in `e2e/screenshots`. A changed pixel fails the test, so unintended layout changes are caught.
+
+Fonts render slightly differently on macOS and Linux, so screenshots are recorded and compared in Playwright's official Linux image, the same one CI uses. Start Docker Desktop, then:
+
+```sh
+npm run test:e2e:docker                         # Compare with the baselines
+npm run test:e2e:docker -- --update-snapshots   # Record new baselines after an intended change
+```
+
+`e2e/accessibility.spec.ts` runs the same Playwright setup with [axe-core](https://github.com/dequelabs/axe-core), the engine behind the accessibility checks in Chrome DevTools and Lighthouse. It audits both pages at every size and theme against WCAG 2.2 A and AA plus axe's best practices, and fails on any violation. Automated tools can't judge everything, so it also checks by hand-written test that **Refresh** keeps keyboard focus while it loads. The audit found two problems, both fixed: the cyan focus ring had too little contrast on white (2.4:1, below the 3:1 minimum), and a `disabled` Refresh button dropped keyboard focus to the page.
+
+Review new screenshots before committing them. When a test fails, open `test-results` to see the expected, actual and difference images. The image tag in `e2e/docker.sh` and `.github/workflows/ci.yml` must match the installed `@playwright/test` version.
+
+Frontend build files go to `client/dist`; backend JavaScript goes to `server/dist`. The build command compiles files; it does not set up production hosting. This first lesson is intended to run locally with `npm run dev`.
 
 ## GitHub Actions — the small CI pipeline
 
-**CI (continuous integration)** means GitHub automatically checks the code on a temporary computer. Our entire pipeline is in `.github/workflows/ci.yml`, with one job and the same checks for every trigger:
+**CI (continuous integration)** means GitHub automatically checks the code on a temporary computer. Our entire pipeline is in `.github/workflows/ci.yml`, with two jobs and the same checks for every trigger:
 
 - Every push to any branch, and every opened or updated pull request.
 - Nightly, scheduled for **02:17 Singapore time**. GitHub uses UTC here, so the cron expression is `17 18 * * *`. Scheduled runs use the default branch and may start later when GitHub is busy.
@@ -111,7 +133,7 @@ The test API uses port 3101 and stops automatically. Frontend build files go to 
 | --- | --- |
 | `on` | Events that start the workflow. `workflow_dispatch` enables the manual button. |
 | `permissions: contents: read` | The job can read the repository; it does not need write access. |
-| `jobs.check` | Our single job, a sequence of steps on one computer. |
+| `jobs.check` | The first job, a sequence of steps on one computer. |
 | `runs-on: ubuntu-latest` | GitHub supplies a fresh Linux runner. |
 | `timeout-minutes: 10` | Stop the job if it gets stuck for ten minutes. |
 | `uses: actions/checkout@v7` | A reusable action downloads our source code. Credentials are not kept after checkout. |
@@ -119,11 +141,15 @@ The test API uses port 3101 and stops automatically. Frontend build files go to 
 | `run: npm ci` | Install the exact dependency versions from `package-lock.json`, without rewriting it. |
 | `git show --format= --check HEAD` | Check the checked-out commit for whitespace mistakes such as trailing spaces. |
 | `run: npm run build` | First run the existing TypeScript static analysis for both apps, then compile them. |
-| `run: npm test` | Start a separate API, test real HTTP requests, then stop it. |
+| `run: npm test` | Start a separate API and test real HTTP requests, then run the React component tests. |
+| `jobs.e2e` | The second job, which runs at the same time as the first. |
+| `container: mcr.microsoft.com/playwright:…` | Run the steps inside Playwright's Linux image, which includes Chromium, so screenshots match the baselines. |
+| `run: npx playwright test` | Start the app and run the end-to-end tests and screenshot comparisons. |
+| `uses: actions/upload-artifact@v7` | When a test fails, keep the report and the screenshot differences for seven days. Download them from the run's page. |
 
 **Static analysis** checks code without running the application: here it is TypeScript's strict type checking through `npm run check`, which `npm run build` already runs. There is no separate ESLint or formatting framework in this first setup.
 
-Steps run from top to bottom. A failed step makes the job fail and skips later steps. Open a run in the **Actions** tab and click the failed step to see its error. Pushes to a branch with an open pull request can create both a push run and a pull-request run.
+Steps run from top to bottom. A failed step makes the job fail and skips later steps (except steps marked `if: failure()`). Open a run in the **Actions** tab and click the failed step to see its error. Pushes to a branch with an open pull request can create both a push run and a pull-request run.
 
 The nightly run repeats these same checks against the locked dependencies; it does not update packages. This workflow checks the project but does not deploy it. Requiring a passing check before merging is a separate repository setting, not something this file enables.
 
