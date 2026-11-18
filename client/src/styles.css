@@ -1,5 +1,6 @@
 /* Plain CSS keeps the first lesson free of another UI framework.
-   Colors, type and spacing follow the Workcell Figma variables. */
+   Colors, type and spacing follow the Workcell Figma variables.
+   Mobile-first: the base styles are the phone layout; min-width queries add the wider layouts. */
 :root {
   color-scheme: light dark;
   --primary: #06b6d4;
@@ -55,80 +56,89 @@ button:disabled { cursor: wait; opacity: .6; }
 .icon-crashes { mask-image: url('./assets/icons/bug-report-outlined.svg'); }
 [aria-current] .icon-crashes { mask-image: url('./assets/icons/bug-report-filled.svg'); }
 
-/* Sidebar on the left, scrolling page on the right. */
+/* Phone: an icon rail on the left, scrolling page on the right. */
 .app { display: flex; min-height: 100vh; }
-.sidebar { position: sticky; top: 0; flex: none; box-sizing: content-box; width: 240px; height: 100vh; background: var(--surface); border-right: 1px solid var(--outline-variant); }
+.sidebar { position: sticky; top: 0; flex: none; box-sizing: content-box; width: 80px; height: 100vh; background: var(--surface); border-right: 1px solid var(--outline-variant); }
 main { flex: 1; min-width: 0; }
-.brand { display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 20px; }
+.brand { display: flex; align-items: center; justify-content: center; gap: 12px; height: 72px; }
 .brand .icon { color: var(--primary); }
 .brand-name, .header-brand { font-size: 16px; font-weight: 600; line-height: 22px; letter-spacing: .1px; }
-nav { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
-.nav-item { display: flex; align-items: center; gap: 12px; height: 56px; padding: 16px 24px 16px 16px; border: 0; border-radius: var(--radius); background: none; color: var(--on-surface-variant); font-size: 14px; font-weight: 500; line-height: 20px; letter-spacing: .3px; text-align: left; }
-.nav-item:hover { background: var(--hover); }
-.nav-item[aria-current] { background: var(--nav-selected); color: var(--on-surface); }
+.brand-name { display: none; }
+nav { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 88px; padding: 6px 0; border: 0; background: none; color: var(--on-surface-variant); font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .5px; text-align: center; }
+.nav-item[aria-current] { color: var(--on-surface); }
 .nav-item .icon { color: var(--on-surface-variant); }
 .nav-item[aria-current] .icon { color: var(--primary); }
-.nav-indicator { display: contents; }
+.nav-indicator { display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 16px; }
+.nav-item:hover .nav-indicator { background: var(--hover); }
+.nav-item[aria-current] .nav-indicator { background: var(--nav-selected); }
 
-/* The gutter centers 1120px of content on wide screens and never drops below 32px. */
-.page-header, .content { padding-inline: max(32px, (100% - 1120px) / 2); }
-.page-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; height: 72px; background: var(--surface); }
-.header-title, .context-title { flex: 1; font-size: 22px; font-weight: 600; line-height: 28px; }
-.header-brand, .context-title { display: none; }
+/* Phone: the header shows the brand and the page title sits above the content. */
+.page-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; height: 72px; padding-inline: 16px; background: var(--surface); }
+.header-brand, .header-title { flex: 1; }
+.header-title, .context-title { font-size: 22px; font-weight: 600; line-height: 28px; }
+.header-title { display: none; }
 .refresh { min-width: 112px; height: 40px; padding: 0 24px; border: 0; border-radius: 20px; background: var(--primary); color: var(--on-primary); font-size: 14px; font-weight: 500; line-height: 20px; letter-spacing: .3px; }
 .refresh:hover:not(:disabled) { background: color-mix(in srgb, var(--primary), var(--on-primary) 8%); }
-.content { display: flex; flex-direction: column; gap: 24px; padding-block: 32px; }
+.content { display: flex; flex-direction: column; gap: 24px; padding: 24px 16px 32px; }
 .page-context { display: flex; flex-direction: column; gap: 8px; }
 .page-context p, .panel-heading span, td.time { color: var(--on-surface-variant); font-size: 12px; line-height: 16px; letter-spacing: .4px; }
 .status, .empty { color: var(--on-surface-variant); font-size: 14px; line-height: 20px; letter-spacing: .1px; }
-.empty { padding: 0 24px 24px; }
+.empty { padding: 0 16px 16px; }
 .error { padding: 12px 16px; border-radius: var(--radius); background: var(--failure-surface); color: var(--failure-content); font-size: 14px; line-height: 20px; }
 
-/* Activity panel with a table of records. */
+/* Activity panel. On phones each table row is a card; the column headers stay readable to screen readers. */
 .panel { overflow: hidden; background: var(--surface); border: 1px solid var(--outline-variant); border-radius: var(--radius); }
-.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
 .panel-heading h2 { font-size: 16px; font-weight: 600; line-height: 22px; letter-spacing: .1px; }
-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
-th, td { padding: 0 8px; }
-th:first-child, td:first-child { padding-left: 24px; }
-th:last-child, td:last-child { padding-right: 24px; }
+table { display: block; width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
+thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 th { height: 44px; background: var(--surface-variant); color: var(--on-surface-variant); font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: 1.1px; text-transform: uppercase; }
-th.time { width: 144px; }
-th.source { width: 112px; }
-th.result { width: 160px; }
-td { height: 72px; border-bottom: 1px solid var(--outline-variant); font-size: 14px; line-height: 20px; letter-spacing: .1px; overflow-wrap: anywhere; }
-td.source { color: var(--on-surface-variant); }
+tbody { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+tr { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 16px; border: 1px solid var(--outline-variant); border-radius: var(--radius); }
+td { padding: 0; font-size: 14px; line-height: 20px; letter-spacing: .1px; overflow-wrap: anywhere; }
+td.source { grid-row: 1; grid-column: 2; color: var(--on-surface-variant); font-size: 12px; line-height: 16px; letter-spacing: .4px; }
+td.title { grid-column: 1 / -1; font-size: 16px; line-height: 24px; letter-spacing: .2px; }
+td.result { grid-column: 1 / -1; }
 .badge { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .4px; white-space: nowrap; }
 .badge.success { background: var(--success-surface); color: var(--success-content); }
 .badge.failure { background: var(--failure-surface); color: var(--failure-content); }
 
-/* Breakpoints follow Material window size classes: below 1200px the sidebar narrows. */
-@media (max-width: 1199px) {
+/* Breakpoints follow Material window size classes. From 840px: sidebar, title in the header, real table. */
+@media (width >= 840px) {
   .sidebar { width: 224px; }
+  .brand { justify-content: flex-start; padding: 0 20px; }
+  .brand-name { display: block; }
+  nav { padding: 12px; }
+  .nav-item { flex-direction: row; justify-content: flex-start; gap: 12px; height: 56px; padding: 16px 24px 16px 16px; border-radius: var(--radius); font-size: 14px; line-height: 20px; letter-spacing: .3px; text-align: left; }
+  .nav-item:hover { background: var(--hover); }
+  .nav-item[aria-current] { background: var(--nav-selected); }
+  .nav-indicator { display: contents; }
+
+  /* The gutter centers 1120px of content on wide screens and never drops below 32px. */
+  .page-header, .content { padding-inline: max(32px, (100% - 1120px) / 2); }
+  .header-brand, .context-title { display: none; }
+  .header-title { display: block; }
+  .content { padding-block: 32px; }
+  .panel-heading { padding: 24px; }
+  .empty { padding: 0 24px 24px; }
+
+  /* Undo the phone cards: tables are the classic case where mobile-first needs resets. */
+  table { display: table; }
+  thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  tbody { display: table-row-group; padding: 0; }
+  tr { display: table-row; padding: 0; border: 0; }
+  th, td { padding: 0 8px; }
+  th:first-child, td:first-child { padding-left: 24px; }
+  th:last-child, td:last-child { padding-right: 24px; }
+  th.time { width: 144px; }
+  th.source { width: 112px; }
+  th.result { width: 160px; }
+  td { height: 72px; border-bottom: 1px solid var(--outline-variant); }
+  td.source, td.title { font-size: 14px; line-height: 20px; letter-spacing: .1px; }
 }
 
-/* Below 840px the sidebar becomes a rail, the title moves under the header and rows become cards. */
-@media (max-width: 839px) {
-  .sidebar { width: 80px; }
-  .brand { justify-content: center; padding: 0; }
-  .brand-name, .header-title { display: none; }
-  .header-brand, .context-title { display: block; }
-  .header-brand { flex: 1; }
-  nav { padding: 8px; }
-  .nav-item, .nav-item:hover, .nav-item[aria-current] { flex-direction: column; justify-content: center; gap: 4px; height: 88px; padding: 6px 0; background: none; font-size: 12px; line-height: 16px; letter-spacing: .5px; text-align: center; }
-  .nav-indicator { display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 16px; }
-  .nav-item:hover .nav-indicator { background: var(--hover); }
-  .nav-item[aria-current] .nav-indicator { background: var(--nav-selected); }
-  .page-header, .content { padding-inline: 16px; }
-  .content { padding-block: 24px 32px; }
-  .panel-heading { padding: 16px; }
-  .empty { padding: 0 16px 16px; }
-  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  table, tbody { display: block; }
-  tbody { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
-  tr { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 16px; border: 1px solid var(--outline-variant); border-radius: var(--radius); }
-  td, td:first-child, td:last-child { height: auto; padding: 0; border: 0; }
-  td.source { grid-row: 1; grid-column: 2; font-size: 12px; line-height: 16px; letter-spacing: .4px; }
-  td.title { grid-column: 1 / -1; font-size: 16px; line-height: 24px; letter-spacing: .2px; }
-  td.result { grid-column: 1 / -1; }
+/* From 1200px: the full-width sidebar from the desktop design. */
+@media (width >= 1200px) {
+  .sidebar { width: 240px; }
 }
