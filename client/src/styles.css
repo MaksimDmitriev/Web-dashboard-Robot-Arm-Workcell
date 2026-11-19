@@ -75,27 +75,26 @@ nav { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .refresh:hover:not([aria-disabled="true"]) { background: color-mix(in srgb, var(--primary), var(--on-primary) 8%); }
 .content { display: flex; flex-direction: column; gap: 24px; padding: 24px 16px 32px; }
 .page-context { display: flex; flex-direction: column; gap: 8px; }
-.page-context p, .panel-heading span, td.time { color: var(--on-surface-variant); font-size: 12px; line-height: 16px; letter-spacing: .4px; }
+.panel-heading span { color: var(--on-surface-variant); font-size: 12px; line-height: 16px; letter-spacing: .4px; }
 .status, .empty { color: var(--on-surface-variant); font-size: 14px; line-height: 20px; letter-spacing: .1px; }
 .empty { padding: 0 16px 16px; }
 .error { padding: 12px 16px; border-radius: var(--radius); background: var(--failure-surface); color: var(--failure-content); font-size: 14px; line-height: 20px; }
 
-/* Activity panel. On phones each table row is a card; the column headers stay readable to screen readers. */
+/* Activity panel. On phones each table row is a card that lists every column as "name: value";
+   the column headers stay readable to screen readers. */
 .panel { overflow: hidden; background: var(--surface); border: 1px solid var(--outline-variant); border-radius: var(--radius); }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
 .panel-heading h2 { font-size: 16px; font-weight: 600; line-height: 22px; letter-spacing: .1px; }
 table { display: block; width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
 thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-th { height: 44px; background: var(--surface-variant); color: var(--on-surface-variant); font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: 1.1px; text-transform: uppercase; }
+/* The headers are the database column names, so they keep their camelCase spelling. */
+th { height: 44px; background: var(--surface-variant); color: var(--on-surface-variant); font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .4px; white-space: nowrap; }
 tbody { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
-tr { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 16px; border: 1px solid var(--outline-variant); border-radius: var(--radius); }
-td { padding: 0; font-size: 14px; line-height: 20px; letter-spacing: .1px; overflow-wrap: anywhere; }
-td.source { grid-row: 1; grid-column: 2; color: var(--on-surface-variant); font-size: 12px; line-height: 16px; letter-spacing: .4px; }
-td.title { grid-column: 1 / -1; font-size: 16px; line-height: 24px; letter-spacing: .2px; }
-td.result { grid-column: 1 / -1; }
-.badge { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .4px; white-space: nowrap; }
-.badge.success { background: var(--success-surface); color: var(--success-content); }
-.badge.failure { background: var(--failure-surface); color: var(--failure-content); }
+tr { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--outline-variant); border-radius: var(--radius); }
+td { display: grid; grid-template-columns: minmax(96px, 35%) 1fr; gap: 12px; padding: 0; font-size: 14px; line-height: 20px; letter-spacing: .1px; overflow-wrap: anywhere; }
+td::before { content: attr(data-label); color: var(--on-surface-variant); font-size: 12px; letter-spacing: .4px; }
+td.stack-trace summary { cursor: pointer; }
+td.stack-trace pre { margin: 8px 0 0; font-size: 12px; line-height: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Breakpoints follow Material window size classes. From 840px: sidebar, title in the header, real table. */
 @media (width >= 840px) {
@@ -116,19 +115,19 @@ td.result { grid-column: 1 / -1; }
   .panel-heading { padding: 24px; }
   .empty { padding: 0 24px 24px; }
 
-  /* Undo the phone cards: tables are the classic case where mobile-first needs resets. */
-  table { display: table; }
+  /* Undo the phone cards: tables are the classic case where mobile-first needs resets.
+     The table scrolls sideways when its columns do not fit. */
+  .table-scroll { overflow-x: auto; }
+  table { display: table; table-layout: auto; }
   thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
   tbody { display: table-row-group; padding: 0; }
   tr { display: table-row; padding: 0; border: 0; }
   th, td { padding: 0 8px; }
   th:first-child, td:first-child { padding-left: 24px; }
   th:last-child, td:last-child { padding-right: 24px; }
-  th.time { width: 144px; }
-  th.source { width: 112px; }
-  th.result { width: 160px; }
-  td { height: 72px; border-bottom: 1px solid var(--outline-variant); }
-  td.source, td.title { font-size: 14px; line-height: 20px; letter-spacing: .1px; }
+  td { display: table-cell; height: 72px; border-bottom: 1px solid var(--outline-variant); white-space: nowrap; }
+  td::before { content: none; }
+  td.stack-trace { min-width: 320px; white-space: normal; }
 }
 
 /* From 1200px: the full-width sidebar from the desktop design. */

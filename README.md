@@ -2,25 +2,32 @@
 
 A small local application for learning full-stack development. It has two sections:
 
-- **Command history:** see six sample commands with their time, source, and result.
-- **Crashes:** see sample Android/iOS crash reports. Add a test report through the API (see [API reference](#api-reference)).
+- **Command history:** robot command events from the mobile apps. The table has no rows yet; more columns will follow.
+- **Crashes:** crash reports from the Android/iOS apps. Send test reports through the API (see [API reference](#api-reference)).
+
+Each section shows every column of its database table, like `SELECT *`.
 
 The page starts in your operating system's light or dark mode; the moon/sun button in the header switches theme and remembers your choice in the browser. It adapts to desktop, tablet, and phone widths.
 
-All initial records are fictional. New reports live in backend memory: refreshing the browser retains them, but restarting the backend resets them. There is no robot connection or automatic mobile crash collection yet.
+The data lives in a PostgreSQL database, which starts empty and keeps its rows when the backend or your computer restarts. There is no robot connection yet, and the mobile apps do not upload crashes yet.
 
 ## Run it
 
-Install **Node.js 22.12+** (Node 24 works), then open a terminal in this folder:
+Install **Node.js 22.12+** (Node 24 works) and **Docker Desktop**, then open a terminal in this folder:
 
 ```sh
-npm install
+npm install              # Also generates the Prisma client
+cp .env.example .env     # The database address; .env is not committed
+npm run db:up            # Start PostgreSQL in Docker
+npm run db:migrate       # Create the tables
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173**. Keep the terminal running; press **Ctrl+C** to stop both processes. After the first installation, just use `npm run dev`.
+Open **http://127.0.0.1:5173**. Keep the terminal running; press **Ctrl+C** to stop both processes. Next time, start Docker Desktop, then run `npm run db:up` and `npm run dev`.
 
-The frontend uses port **5173** and the backend uses **3001**. Both bind to your own computer. If either port is occupied, stop the other application first. A backend source edit restarts the API and resets its in-memory reports. Reports reload on page load or when you click **Refresh**; there is no live feed yet.
+The frontend uses port **5173**, the backend **3001**, and PostgreSQL **5432**. All bind to your own computer. If a port is occupied, stop the other application first. Reports reload on page load or when you click **Refresh**; there is no live feed yet.
+
+`npm run db:migrate` also runs after you change `prisma/schema.prisma`: it writes a new SQL migration to `prisma/migrations` and applies it. To start over with an empty database, run `docker compose down -v` (this deletes all rows), then `npm run db:up` and `npm run db:migrate`.
 
 ## The architecture
 
@@ -31,18 +38,19 @@ Browser: React page
 Vite development server (5173) forwards /api requests
     ▼
 NestJS HTTP API (3001)
+    │ Prisma turns method calls into SQL
     ▼
-TypeScript arrays in backend memory
+PostgreSQL in Docker (5432)
 ```
 
-The **frontend** runs in the browser and displays data. The **backend** runs separately in Node.js, validates input, and stores data. They communicate with HTTP requests containing JSON (plain text representing objects and arrays).
+The **frontend** runs in the browser and displays data. The **backend** runs separately in Node.js, validates input, and stores data in the **database**. They communicate with HTTP requests containing JSON (plain text representing objects and arrays).
 
 When you add a report with `curl`:
 
-1. `curl` sends a `POST /api/crashes` request with a JSON body.
-2. Nest routes it to `addCrash`, which validates the fields and supplies an ID and timestamp.
-3. The API puts the new report at the top of its list and returns it.
-4. When you click **Refresh**, React fetches `/api/crashes` again and redraws the table.
+1. `curl` sends a `POST /api/crashes` request with a JSON array of crashes.
+2. Nest routes it to `addCrashes`, which checks every crash. If any crash breaks a rule, it answers 400 and saves nothing.
+3. Prisma inserts the crashes in one SQL statement. A crash whose `clientReportId` is already stored is skipped.
+4. When you click **Refresh**, React fetches `/api/crashes` again; Prisma reads the rows newest first and the table is redrawn.
 
 The proxy forwards browser requests to the backend. This keeps the frontend code using `/api/...` without requiring cross-origin configuration for this local lesson.
 
@@ -55,31 +63,48 @@ The proxy forwards browser requests to the backend. This keeps the frontend code
 | Vite | Run the frontend development server and build browser files. |
 | Node.js | Run JavaScript outside the browser, including our API. |
 | NestJS | Match HTTP requests to controller methods. It runs on Node.js. |
+| PostgreSQL | Store the rows in tables, so they survive restarts. |
+| Prisma | Describe the tables in one schema file, create SQL migrations from it, and query the database with typed TypeScript methods. |
+| Docker | Run PostgreSQL in a container, without installing it on your computer. |
 | Plain CSS | Style the page without adding a UI library to learn. |
 
-PostgreSQL, Prisma, Docker, authentication, and live updates are deferred. The next useful lesson is replacing the arrays with database storage. Keeping the initial implementation small lets us understand the browser → API → data flow first.
+Authentication and live updates are deferred.
 
 ## Read the code in this order
 
-1. **`server/sample-data.ts`** — the data shapes and sample records.
-2. **`server/main.ts`** — the API. `@Get` reads data, `@Post` accepts data, `@Controller` groups routes, and `@Module` registers the controller. The final function starts the server.
-3. **`client/src/App.tsx`** — the page. Types describe records, `useState` remembers values, `useEffect` loads reports initially, and `loadReports` talks to the API. The returned JSX describes the screen. `{...}` inside JSX inserts JavaScript values.
-4. **`client/src/theme.ts`** — the theme switch. A custom hook (`useTheme`) picks the starting theme, saves the person's choice in `localStorage`, and sets `data-theme` on the page so the CSS can follow it.
-5. **`client/src/main.tsx`** — mounts the React component in the HTML page. `StrictMode` adds development checks; it can run the initial loading effect twice during development.
-6. **`client/src/styles.css`** — colors for light and dark mode (`light-dark()` picks one of each pair), the desktop layout, and the tablet and phone layouts. The icons in `client/src/assets/icons` come from the Figma design; the theme icons are Material Symbols.
-7. **`client/vite.config.mts`**, both **`tsconfig.json`** files, and **`package.json`** — development tooling, compiler options, and terminal commands.
+1. **`prisma/schema.prisma`** — the tables. Each `model` is a table, each line a column; `@id` marks the primary key and `@map` names the column in SQL. `prisma/migrations` holds the SQL that Prisma created from it.
+2. **`server/main.ts`** — the API. `@Get` reads data, `@Post` accepts data, `@Controller` groups routes, and `@Module` registers the controller and the database service. The final function starts the server.
+3. **`server/crash-validation.ts`** — the rules for crash reports sent to `POST /api/crashes`.
+4. **`client/src/App.tsx`** — the page. Types describe records, `useState` remembers values, `useEffect` loads reports initially, and `loadReports` talks to the API. The returned JSX describes the screen. `{...}` inside JSX inserts JavaScript values.
+5. **`client/src/theme.ts`** — the theme switch. A custom hook (`useTheme`) picks the starting theme, saves the person's choice in `localStorage`, and sets `data-theme` on the page so the CSS can follow it.
+6. **`client/src/main.tsx`** — mounts the React component in the HTML page. `StrictMode` adds development checks; it can run the initial loading effect twice during development.
+7. **`client/src/styles.css`** — colors for light and dark mode (`light-dark()` picks one of each pair), the desktop layout, and the tablet and phone layouts. The icons in `client/src/assets/icons` come from the Figma design; the theme icons are Material Symbols.
+8. **`client/vite.config.mts`**, both **`tsconfig.json`** files, **`prisma.config.ts`**, **`docker-compose.yml`**, and **`package.json`** — development tooling, compiler options, the database container, and terminal commands.
 
-We keep the routes together in one backend file for now. There is no separate service layer because the methods only manipulate small arrays. We can introduce a service when database logic gives it a clear purpose. The browser types describe the API's expected response; TypeScript does not validate network responses at runtime. The server explicitly validates incoming reports.
+We keep the routes together in one backend file for now. `DatabaseService` is the Prisma client that Nest shares between requests and closes when the server stops. The browser types describe the API's expected response; TypeScript does not validate network responses at runtime. The server explicitly validates incoming reports.
 
 ## API reference
 
 | Method | Path | Result |
 | --- | --- | --- |
-| GET | `/api/crashes` | Crash reports, newest additions first |
-| POST | `/api/crashes` | Add and return a report (HTTP 201) |
-| GET | `/api/commands` | Sample commands; currently read-only |
+| GET | `/api/crashes` | Every crash, newest `occurredAt` first |
+| POST | `/api/crashes` | Save 1–10 crashes; returns `{ "saved": 2, "skipped": 0 }` (HTTP 201) |
+| GET | `/api/commands` | Every command event, newest `occurredAt` first; read-only for now |
 
-The POST body is `{ "platform": "Android", "message": "Test crash", "stackTrace": "" }`. Platform must be `Android` or `iOS`; message must contain non-whitespace text and be at most 200 characters; stack trace must be a string of at most 5,000 characters (use an empty string if absent). Invalid fields return HTTP 400. The server creates the ID and timestamp.
+The POST body is a JSON array of 1–10 crashes, even for one crash. Every field is required:
+
+| Field | Rule |
+| --- | --- |
+| `clientReportId` | A UUID created by the app. It is the primary key: a crash that is already stored is skipped, so a batch can be sent again safely. |
+| `platform` | `Android` or `iOS` |
+| `buildType` | `debug` or `release` |
+| `appId`, `thread` | Text, at most 255 characters |
+| `appVersion`, `osVersion` | Text, at most 50 characters |
+| `deviceModel` | Text, at most 100 characters |
+| `stackTrace` | Text, at most 5,000 characters |
+| `occurredAt` | ISO 8601 date and time with a time zone, for example `2026-11-19T01:10:14.123Z` |
+
+If any crash breaks a rule, the server answers HTTP 400, lists every problem (for example `crashes[0].buildType must be debug or release.`), and saves nothing.
 
 Try the API directly while `npm run dev` is running:
 
@@ -87,7 +112,7 @@ Try the API directly while `npm run dev` is running:
 curl http://127.0.0.1:3001/api/crashes
 curl -X POST http://127.0.0.1:3001/api/crashes \
   -H 'Content-Type: application/json' \
-  -d '{"platform":"Android","message":"My first test crash","stackTrace":""}'
+  -d '[{"clientReportId":"3f6c0d2e-8b1a-4c5d-9e7f-0a1b2c3d4e5f","platform":"Android","appId":"sg.maksim.robot.workcell","appVersion":"1.0","buildType":"debug","deviceModel":"Google Pixel 8","osVersion":"Android 16 (SDK 36)","thread":"main","stackTrace":"java.lang.IllegalStateException: My first test crash","occurredAt":"2026-11-19T01:10:14.123Z"}]'
 ```
 
 Click **Refresh** in the page to see a report added through `curl`.
@@ -99,6 +124,8 @@ npm run check   # Type-check frontend and backend
 npm test        # Run the API tests, then the React component tests
 npm run build  # Type-check and compile both applications
 ```
+
+The tests have not been updated for the database yet, so some of them fail until [#7](https://github.com/MaksimDmitriev/Web-dashboard-Robot-Arm-Workcell/issues/7) adds a separate test database with fixed seed data.
 
 `npm test` runs two suites; each also runs on its own:
 

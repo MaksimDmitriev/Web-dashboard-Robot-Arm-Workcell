@@ -10,5 +10,5 @@
     "esModuleInterop": true,
     "outDir": "dist"
   },
-  "include": ["main.ts", "sample-data.ts"]
+  "include": ["*.ts", "generated/**/*.ts"]
 }
