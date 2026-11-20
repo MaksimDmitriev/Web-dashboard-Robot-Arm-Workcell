@@ -167,7 +167,7 @@ npm test        # Run the API tests, then the React component tests
 npm run build  # Type-check and compile both applications
 ```
 
-The API tests use the test database. The React unit tests and the Playwright tests have not been updated for the database yet, so some of them fail until [#7](https://github.com/MaksimDmitriev/Web-dashboard-Robot-Arm-Workcell/issues/7) is done.
+The API tests and the React unit tests are up to date. The Playwright tests have not been updated for the database yet, so they fail until [#7](https://github.com/MaksimDmitriev/Web-dashboard-Robot-Arm-Workcell/issues/7) is done.
 
 | Suite | Tests | Command | Data |
 |---|---|---|---|
@@ -182,7 +182,7 @@ Start PostgreSQL first (`npm run db:up`) for the API and Playwright tests, and D
 `npm test` runs two suites; each also runs on its own:
 
 - `npm run test:api` first resets the separate `workcell_test` database (`npm run db:test:reset`): it creates the database and tables if needed and replaces every row with the fixed records in `prisma/test-seed.json`. It then starts an isolated API on port 3101 against that database and tests HTTP reads, writes, and validation. Run `npm run db:up` first. The reset refuses any database other than `workcell_test`, so your development data is never touched.
-- `npm run test:client` renders the React page in jsdom (a simulated browser) with Vitest and React Testing Library. A fake `fetch` answers instead of the API, so the tests check behaviour such as switching tabs, the error message, and **Refresh**. They are in `client/src/App.test.tsx`.
+- `npm run test:client` renders the React page in jsdom (a simulated browser) with Vitest and React Testing Library. A fake `fetch` answers instead of the API, so the tests check behaviour such as the table columns, switching tabs, copying a stack trace, the error message, and **Refresh**. They are in `client/src/App.test.tsx`.
 
 ### End-to-end tests and screenshots
 

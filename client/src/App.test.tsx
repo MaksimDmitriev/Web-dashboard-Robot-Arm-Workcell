@@ -3,13 +3,30 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
+// The rows as the API returns them: every column of the database table.
 const commands = [
-  { id: 'c1', name: 'Set joint angles', platform: 'Android', status: 'success', createdAt: '2026-11-12T07:04:18.000Z' },
-  { id: 'c2', name: 'Move to position', platform: 'iOS', status: 'failure', createdAt: '2026-11-12T07:03:52.000Z' },
+  { clientEventId: '4fad8d4c-7a5e-41c2-9e95-b3605ca13e05', occurredAt: '2026-11-12T07:04:18.000Z', event: 'Set joint angles' },
+  { clientEventId: '50be9e5d-8b6f-42d3-8fa6-c4716db24f06', occurredAt: '2026-11-12T07:03:52.000Z', event: 'Move to position' },
 ];
+const stackTrace =
+  'java.net.SocketTimeoutException: Robot connection timed out\n\tat sg.maksim.robot.workcell.data.RobotClient.sendCommand(RobotClient.kt:42)';
 const crashes = [
-  { id: 'r1', platform: 'Android', message: 'Robot connection timed out', stackTrace: '', createdAt: '2026-11-12T06:56:27.000Z' },
+  {
+    clientReportId: '0b6f4f0e-3c1a-4d8e-9a51-7f2c1e6d9a01',
+    platform: 'Android',
+    appId: 'sg.maksim.robot.workcell',
+    appVersion: '1.0',
+    buildType: 'debug',
+    deviceModel: 'Google Pixel 9',
+    osVersion: 'Android 16 (SDK 36)',
+    thread: 'main (state=RUNNABLE, daemon=false)',
+    stackTrace,
+    occurredAt: '2026-11-12T07:03:52.000Z',
+  },
 ];
+
+const columnHeaders = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((header) => header.textContent);
+const cellTexts = (row: HTMLElement) => within(row).getAllByRole('cell').map((cell) => cell.textContent);
 
 // Replace the browser's fetch with a tiny fake API that answers each URL with fixed JSON.
 function mockApi() {
@@ -36,21 +53,20 @@ afterEach(() => {
 });
 
 describe('App', () => {
-  it('shows recent commands with their time, source and result', async () => {
+  it('shows every command column, newest first', async () => {
     mockApi();
     render(<App />);
 
     const table = await screen.findByRole('table');
-    const firstRow = within(table).getAllByRole('row')[1];
-    expect(within(firstRow).getByText('07:04:18')).toBeInTheDocument(); // Tests run in UTC.
-    expect(within(firstRow).getByText('Set joint angles')).toBeInTheDocument();
-    expect(within(firstRow).getByText('Successful')).toBeInTheDocument();
-    expect(within(table).getByText('Failed')).toBeInTheDocument();
+    expect(columnHeaders(table)).toEqual(['clientEventId', 'occurredAt', 'event']);
+    const [, firstRow, secondRow] = within(table).getAllByRole('row');
+    expect(cellTexts(firstRow)).toEqual(['4fad8d4c-7a5e-41c2-9e95-b3605ca13e05', '2026-11-12T07:04:18.000Z', 'Set joint angles']);
+    expect(cellTexts(secondRow)).toEqual(['50be9e5d-8b6f-42d3-8fa6-c4716db24f06', '2026-11-12T07:03:52.000Z', 'Move to position']);
+    expect(within(firstRow).getByText('2026-11-12T07:04:18.000Z')).toHaveAttribute('datetime', '2026-11-12T07:04:18.000Z');
     expect(screen.getByText('2 commands')).toBeInTheDocument();
-    expect(screen.getByText('Sample data · 12 Nov 2026')).toBeInTheDocument();
   });
 
-  it('shows the crash table when Crashes is clicked', async () => {
+  it('shows the crash table, time first and without clientReportId, when Crashes is clicked', async () => {
     mockApi();
     const user = userEvent.setup();
     render(<App />);
@@ -60,8 +76,44 @@ describe('App', () => {
 
     expect(screen.getByRole('button', { name: 'Crashes' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('heading', { name: 'Recent crashes' })).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: 'Robot connection timed out' })).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(columnHeaders(table)).toEqual([
+      'occurredAt', 'platform', 'appId', 'appVersion', 'buildType', 'deviceModel', 'osVersion', 'thread', 'stackTrace',
+    ]);
+    // The stack trace cell shows only the first line; the copy button copies the whole trace.
+    expect(cellTexts(within(table).getAllByRole('row')[1])).toEqual([
+      '2026-11-12T07:03:52.000Z', 'Android', 'sg.maksim.robot.workcell', '1.0', 'debug', 'Google Pixel 9',
+      'Android 16 (SDK 36)', 'main (state=RUNNABLE, daemon=false)', 'java.net.SocketTimeoutException: Robot connection timed out',
+    ]);
+    expect(screen.queryByText('0b6f4f0e-3c1a-4d8e-9a51-7f2c1e6d9a01')).not.toBeInTheDocument();
     expect(screen.getByText('1 crash')).toBeInTheDocument();
+  });
+
+  it('copies the whole stack trace when the copy button is clicked', async () => {
+    mockApi();
+    const user = userEvent.setup(); // Also gives the page a working test clipboard.
+    render(<App />);
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: 'Crashes' }));
+
+    await user.click(screen.getByRole('button', { name: 'Copy stack trace' }));
+
+    expect(await navigator.clipboard.readText()).toBe(stackTrace);
+    expect(await screen.findByRole('status')).toHaveTextContent('Copied');
+  });
+
+  it('says so when the stack trace cannot be copied', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('Write permission denied.', 'NotAllowedError'));
+    render(<App />);
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: 'Crashes' }));
+
+    await user.click(screen.getByRole('button', { name: 'Copy stack trace' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Could not copy');
+    expect(screen.getByRole('button', { name: 'Copy stack trace' })).toHaveAttribute('title', 'Could not copy');
   });
 
   it('shows an error when the API fails', async () => {
