@@ -23,21 +23,54 @@ type Tab = 'commands' | 'crashes';
 
 const tabTitles: Record<Tab, string> = { commands: 'Command history', crashes: 'Crashes' };
 
-// The columns in the same order as in prisma/schema.prisma.
+// The columns shown, time first. clientReportId is only the row key, so it is not shown.
 const crashColumns: (keyof Crash)[] = [
-  'clientReportId', 'platform', 'appId', 'appVersion', 'buildType',
-  'deviceModel', 'osVersion', 'thread', 'stackTrace', 'occurredAt',
+  'occurredAt', 'platform', 'appId', 'appVersion', 'buildType',
+  'deviceModel', 'osVersion', 'thread', 'stackTrace',
 ];
 const commandColumns: (keyof Command)[] = ['clientEventId', 'occurredAt', 'event'];
 
 const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
 
-// One table cell. A stack trace can be 5,000 characters, so it starts collapsed to its first line.
+// Copies `text` to the clipboard. For two seconds the icon shows a check mark, or an error mark if copying failed.
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  useEffect(() => {
+    if (status === 'idle') return;
+    const timer = setTimeout(() => setStatus('idle'), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('copied');
+    } catch {
+      setStatus('failed');
+    }
+  }
+
+  return (
+    <>
+      <button className="copy-button" aria-label={label} title={status === 'failed' ? 'Could not copy' : label} onClick={() => void copy()}>
+        <span className={`icon icon-${status === 'copied' ? 'check' : status === 'failed' ? 'error' : 'copy'}`} aria-hidden="true" />
+      </button>
+      {/* Screen readers announce the result, because the button's name stays the same. */}
+      <span className="visually-hidden" role="status">{status === 'copied' ? 'Copied' : status === 'failed' ? 'Could not copy' : ''}</span>
+    </>
+  );
+}
+
+// One table cell. A stack trace can be 5,000 characters, so the cell shows its first line and a copy button.
 function Cell({ column, value }: { column: string; value: string }) {
   if (column === 'stackTrace') {
     return (
       <td className="stack-trace" data-label={column}>
-        <details><summary>{value.split('\n')[0]}</summary><pre>{value}</pre></details>
+        <span className="stack-trace-value">
+          <span className="stack-trace-first-line">{value.split('\n')[0]}</span>
+          <CopyButton text={value} label="Copy stack trace" />
+        </span>
       </td>
     );
   }

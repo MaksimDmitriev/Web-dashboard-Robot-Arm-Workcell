@@ -46,6 +46,10 @@ button[aria-disabled="true"] { cursor: wait; opacity: .6; }
 [aria-current] .icon-crashes { mask-image: url('./assets/icons/bug-report-filled.svg'); }
 .icon-dark-mode { mask-image: url('./assets/icons/dark-mode.svg'); }
 .icon-light-mode { mask-image: url('./assets/icons/light-mode.svg'); }
+.icon-copy { mask-image: url('./assets/icons/content-copy.svg'); }
+.icon-check { mask-image: url('./assets/icons/check.svg'); }
+.icon-error { mask-image: url('./assets/icons/error.svg'); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Phone: an icon rail on the left, scrolling page on the right. */
 .app { display: flex; min-height: 100vh; }
@@ -93,8 +97,14 @@ tbody { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
 tr { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--outline-variant); border-radius: var(--radius); }
 td { display: grid; grid-template-columns: minmax(96px, 35%) 1fr; gap: 12px; padding: 0; font-size: 14px; line-height: 20px; letter-spacing: .1px; overflow-wrap: anywhere; }
 td::before { content: attr(data-label); color: var(--on-surface-variant); font-size: 12px; letter-spacing: .4px; }
-td.stack-trace summary { cursor: pointer; }
-td.stack-trace pre { margin: 8px 0 0; font-size: 12px; line-height: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The stack trace cell shows the first line and a button that copies the whole trace.
+   position: relative keeps the hidden status text inside the scrolling table, so the page never scrolls sideways. */
+.stack-trace-value { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.stack-trace-first-line { flex: 1; min-width: 0; }
+.copy-button { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; margin-block: -10px; padding: 0; border: 0; border-radius: 20px; background: none; color: var(--on-surface-variant); }
+.copy-button:hover { background: var(--hover); }
+.copy-button .icon { width: 20px; height: 20px; }
+.copy-button .icon-error { color: var(--failure-content); }
 
 /* Breakpoints follow Material window size classes. From 840px: sidebar, title in the header, real table. */
 @media (width >= 840px) {
@@ -127,7 +137,8 @@ td.stack-trace pre { margin: 8px 0 0; font-size: 12px; line-height: 16px; white-
   th:last-child, td:last-child { padding-right: 24px; }
   td { display: table-cell; height: 72px; border-bottom: 1px solid var(--outline-variant); white-space: nowrap; }
   td::before { content: none; }
-  td.stack-trace { min-width: 320px; white-space: normal; }
+  /* In the table the first line stays on one row, cut with an ellipsis. */
+  .stack-trace-first-line { max-width: 400px; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* From 1200px: the full-width sidebar from the desktop design. */
