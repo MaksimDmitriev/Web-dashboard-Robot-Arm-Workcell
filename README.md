@@ -127,6 +127,14 @@ npm run build  # Type-check and compile both applications
 
 The tests have not been updated for the database yet, so some of them fail until [#7](https://github.com/MaksimDmitriev/Web-dashboard-Robot-Arm-Workcell/issues/7) adds a separate test database with fixed seed data.
 
+| Suite | Tests | Data (after #7) |
+|---|---|---|
+| API tests | the server | real test database with fixed rows |
+| React unit tests | the page alone | fake API with fixed JSON |
+| Playwright: screenshots | how the page looks, pixel by pixel, in both themes | real test database with fixed rows |
+| Playwright: accessibility | contrast, labels, headings, keyboard focus | real test database with fixed rows |
+| Playwright: theme | the dark/light switch and that the choice is kept | real test database with fixed rows |
+
 `npm test` runs two suites; each also runs on its own:
 
 - `npm run test:api` starts an isolated API and tests HTTP reads, writes, and validation. The test API uses port 3101 and stops automatically.
