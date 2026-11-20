@@ -16,6 +16,22 @@ jobs:
     name: Check, build, and test
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # A PostgreSQL container next to the job, like `npm run db:up` locally. The API tests reset
+    # and use its workcell_test database at 127.0.0.1:5432.
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: workcell
+          POSTGRES_PASSWORD: workcell
+          POSTGRES_DB: workcell
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U workcell"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
 
     steps:
       - name: Download the repository

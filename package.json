@@ -9,11 +9,12 @@
     "dev:server": "tsx watch --env-file-if-exists=.env --tsconfig server/tsconfig.json server/main.ts",
     "db:up": "docker compose up -d --wait db",
     "db:migrate": "prisma migrate dev",
+    "db:test:reset": "tsx prisma/reset-test-db.ts",
     "postinstall": "prisma generate",
     "check": "tsc --noEmit -p client && tsc --noEmit -p server",
     "build": "npm run check && vite build --config client/vite.config.mts && tsc -p server",
     "test": "npm run test:api && npm run test:client",
-    "test:api": "tsc -p server && node --test server/api.test.mjs",
+    "test:api": "npm run db:test:reset && tsc -p server && node --test server/api.test.mjs",
     "test:client": "vitest run --config client/vite.config.mts",
     "test:e2e": "playwright test",
     "test:e2e:docker": "sh e2e/docker.sh"

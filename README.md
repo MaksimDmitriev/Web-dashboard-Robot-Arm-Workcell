@@ -167,19 +167,21 @@ npm test        # Run the API tests, then the React component tests
 npm run build  # Type-check and compile both applications
 ```
 
-The tests have not been updated for the database yet, so some of them fail until [#7](https://github.com/MaksimDmitriev/Web-dashboard-Robot-Arm-Workcell/issues/7) adds a separate test database with fixed seed data.
+The API tests use the test database. The React unit tests and the Playwright tests have not been updated for the database yet, so some of them fail until [#7](https://github.com/MaksimDmitriev/Web-dashboard-Robot-Arm-Workcell/issues/7) is done.
 
-| Suite | Tests | Data (after #7) |
-|---|---|---|
-| API tests | the server | real test database with fixed rows |
-| React unit tests | the page alone | fake API with fixed JSON |
-| Playwright: screenshots | how the page looks, pixel by pixel, in both themes | real test database with fixed rows |
-| Playwright: accessibility | contrast, labels, headings, keyboard focus | real test database with fixed rows |
-| Playwright: theme | the dark/light switch and that the choice is kept | real test database with fixed rows |
+| Suite | Tests | Command | Data |
+|---|---|---|---|
+| API tests | the server | `npm run test:api` | real test database with fixed rows |
+| React unit tests | the page alone | `npm run test:client` | fake API with fixed JSON |
+| Playwright: screenshots | how the page looks, pixel by pixel, in both themes | `npm run test:e2e:docker -- e2e/dashboard.spec.ts` | real test database with fixed rows |
+| Playwright: accessibility | contrast, labels, headings, keyboard focus | `npm run test:e2e:docker -- e2e/accessibility.spec.ts` | real test database with fixed rows |
+| Playwright: theme | the dark/light switch and that the choice is kept | `npm run test:e2e:docker -- e2e/theme.spec.ts` | real test database with fixed rows |
+
+Start PostgreSQL first (`npm run db:up`) for the API and Playwright tests, and Docker Desktop for Playwright. `npm run test:e2e:docker` without a file name runs all three Playwright files.
 
 `npm test` runs two suites; each also runs on its own:
 
-- `npm run test:api` starts an isolated API and tests HTTP reads, writes, and validation. The test API uses port 3101 and stops automatically.
+- `npm run test:api` first resets the separate `workcell_test` database (`npm run db:test:reset`): it creates the database and tables if needed and replaces every row with the fixed records in `prisma/test-seed.json`. It then starts an isolated API on port 3101 against that database and tests HTTP reads, writes, and validation. Run `npm run db:up` first. The reset refuses any database other than `workcell_test`, so your development data is never touched.
 - `npm run test:client` renders the React page in jsdom (a simulated browser) with Vitest and React Testing Library. A fake `fetch` answers instead of the API, so the tests check behaviour such as switching tabs, the error message, and **Refresh**. They are in `client/src/App.test.tsx`.
 
 ### End-to-end tests and screenshots
