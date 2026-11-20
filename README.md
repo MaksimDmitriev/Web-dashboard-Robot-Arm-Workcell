@@ -39,6 +39,10 @@ The project is meant for one home network: the phone, the robot and this compute
 
 `npm run db:migrate` also runs after you change `prisma/schema.prisma`: it writes a new SQL migration to `prisma/migrations` and applies it. To start over with an empty database, run `docker compose down -v` (this deletes all rows), then `npm run db:up` and `npm run db:migrate`.
 
+```sh
+docker compose exec db psql -U workcell -d workcell -c "TRUNCATE crashes, commands;"
+```
+
 ## The architecture
 
 ```text
