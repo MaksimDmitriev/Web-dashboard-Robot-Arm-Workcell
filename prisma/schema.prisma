@@ -1,0 +1,49 @@
+// The database tables. After changing this file, run `npm run db:migrate -- --name <what-changed>`.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../server/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Platform {
+  Android
+  iOS
+}
+
+enum BuildType {
+  debug
+  release
+}
+
+// Crash reports sent by the mobile apps. The app creates clientReportId, so a resent report is skipped.
+// Keep the lengths equal to the limits in the mobile app's shared CrashReport.
+model Crash {
+  clientReportId String    @id @map("client_report_id") @db.Uuid
+  platform       Platform
+  appId          String    @map("app_id") @db.VarChar(255)
+  appVersion     String    @map("app_version") @db.VarChar(50)
+  buildType      BuildType @map("build_type")
+  deviceModel    String    @map("device_model") @db.VarChar(100)
+  osVersion      String    @map("os_version") @db.VarChar(50)
+  thread         String    @db.VarChar(255)
+  stackTrace     String    @map("stack_trace") @db.VarChar(5000)
+  occurredAt     DateTime  @map("occurred_at") @db.Timestamptz(3)
+
+  @@index([occurredAt(sort: Desc)])
+  @@map("crashes")
+}
+
+// Robot command events sent by the mobile apps. More columns will follow.
+model Command {
+  clientEventId String   @id @map("client_event_id") @db.Uuid
+  occurredAt    DateTime @map("occurred_at") @db.Timestamptz(3)
+  event         String   @db.VarChar(255)
+
+  @@index([occurredAt(sort: Desc)])
+  @@map("commands")
+}

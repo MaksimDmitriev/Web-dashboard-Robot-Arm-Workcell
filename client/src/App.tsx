@@ -1,29 +1,100 @@
 import { useEffect, useState } from 'react';
 import { useTheme } from './theme';
 
+// The rows as the API returns them: every column of the database table, like SELECT *.
 type Crash = {
-  id: string;
+  clientReportId: string;
   platform: string;
-  message: string;
+  appId: string;
+  appVersion: string;
+  buildType: string;
+  deviceModel: string;
+  osVersion: string;
+  thread: string;
   stackTrace: string;
-  createdAt: string;
+  occurredAt: string;
 };
 type Command = {
-  id: string;
-  name: string;
-  platform: string;
-  status: 'success' | 'failure';
-  createdAt: string;
+  clientEventId: string;
+  occurredAt: string;
+  event: string;
 };
 type Tab = 'commands' | 'crashes';
 
 const tabTitles: Record<Tab, string> = { commands: 'Command history', crashes: 'Crashes' };
 
-// en-GB formats 24-hour times (15:04:18) and short dates (12 Nov 2026) in the viewer's time zone.
-const formatTime = (iso: string) => new Date(iso).toLocaleTimeString('en-GB');
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+// The columns shown, time first. clientReportId is only the row key, so it is not shown.
+const crashColumns: (keyof Crash)[] = [
+  'occurredAt', 'platform', 'appId', 'appVersion', 'buildType',
+  'deviceModel', 'osVersion', 'thread', 'stackTrace',
+];
+const commandColumns: (keyof Command)[] = ['clientEventId', 'occurredAt', 'event'];
+
 const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
+
+// Copies `text` to the clipboard. For two seconds the icon shows a check mark, or an error mark if copying failed.
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  useEffect(() => {
+    if (status === 'idle') return;
+    const timer = setTimeout(() => setStatus('idle'), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('copied');
+    } catch {
+      setStatus('failed');
+    }
+  }
+
+  return (
+    <>
+      <button className="copy-button" aria-label={label} title={status === 'failed' ? 'Could not copy' : label} onClick={() => void copy()}>
+        <span className={`icon icon-${status === 'copied' ? 'check' : status === 'failed' ? 'error' : 'copy'}`} aria-hidden="true" />
+      </button>
+      {/* Screen readers announce the result, because the button's name stays the same. */}
+      <span className="visually-hidden" role="status">{status === 'copied' ? 'Copied' : status === 'failed' ? 'Could not copy' : ''}</span>
+    </>
+  );
+}
+
+// One table cell. A stack trace can be 5,000 characters, so the cell shows its first line and a copy button.
+function Cell({ column, value }: { column: string; value: string }) {
+  if (column === 'stackTrace') {
+    return (
+      <td className="stack-trace" data-label={column}>
+        <span className="stack-trace-value">
+          <span className="stack-trace-first-line">{value.split('\n')[0]}</span>
+          <CopyButton text={value} label="Copy stack trace" />
+        </span>
+      </td>
+    );
+  }
+  if (column === 'occurredAt') return <td data-label={column}><time dateTime={value}>{value}</time></td>;
+  return <td data-label={column}>{value}</td>;
+}
+
+// A table that shows the given columns of each row. On wide screens it scrolls sideways when the columns do not fit.
+// The scrolling area is focusable so keyboard users can scroll it, so it needs a name of its own:
+// reusing the panel heading would give two areas on the page the same name.
+function RecordsTable<Row extends Record<string, string>>(
+  { label, columns, rows, rowKey }: { label: string; columns: (keyof Row & string)[]; rows: Row[]; rowKey: keyof Row & string },
+) {
+  return (
+    <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
+      <table>
+        <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+        <tbody>{rows.map((row) => (
+          <tr key={row[rowKey]}>{columns.map((column) => <Cell key={column} column={column} value={row[column]} />)}</tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
 
 export default function App() {
   // State is the information React remembers between screen updates.
@@ -57,8 +128,6 @@ export default function App() {
   useEffect(() => { void loadReports(); }, []);
 
   const title = tabTitles[tab];
-  // Both lists arrive newest first, so the first record has the latest date.
-  const latest = (tab === 'commands' ? commands : crashes)[0]?.createdAt;
 
   return (
     <div className="app">
@@ -91,40 +160,20 @@ export default function App() {
         <div className="content">
           <div className="page-context">
             <h1 className="context-title">{title}</h1>
-            <p>Sample data{latest && ` · ${formatDate(latest)}`}</p>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
           {loading ? <p className="status" role="status">Loading reports…</p> : !hasLoaded ? null : tab === 'commands' ? (
             <section className="panel" aria-labelledby="panel-title">
               <div className="panel-heading"><h2 id="panel-title">Recent commands</h2><span>{count(commands.length, 'command', 'commands')}</span></div>
               {commands.length === 0 ? <p className="empty">No commands yet.</p> : (
-                <table>
-                  <thead><tr><th className="time">Time</th><th className="title">Command</th><th className="source">Source</th><th className="result">Result</th></tr></thead>
-                  <tbody>{commands.map((command) => (
-                    <tr key={command.id}>
-                      <td className="time"><time dateTime={command.createdAt}>{formatTime(command.createdAt)}</time></td>
-                      <td className="title">{command.name}</td>
-                      <td className="source">{command.platform}</td>
-                      <td className="result"><span className={`badge ${command.status}`}>{command.status === 'success' ? 'Successful' : 'Failed'}</span></td>
-                    </tr>
-                  ))}</tbody>
-                </table>
+                <RecordsTable label="Commands table" columns={commandColumns} rows={commands} rowKey="clientEventId" />
               )}
             </section>
           ) : (
             <section className="panel" aria-labelledby="panel-title">
               <div className="panel-heading"><h2 id="panel-title">Recent crashes</h2><span>{count(crashes.length, 'crash', 'crashes')}</span></div>
               {crashes.length === 0 ? <p className="empty">No crashes yet.</p> : (
-                <table>
-                  <thead><tr><th className="time">Time</th><th className="source">Source</th><th className="title">Error</th></tr></thead>
-                  <tbody>{crashes.map((crash) => (
-                    <tr key={crash.id}>
-                      <td className="time"><time dateTime={crash.createdAt}>{formatTime(crash.createdAt)}</time></td>
-                      <td className="source">{crash.platform}</td>
-                      <td className="title">{crash.message}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
+                <RecordsTable label="Crashes table" columns={crashColumns} rows={crashes} rowKey="clientReportId" />
               )}
             </section>
           )}

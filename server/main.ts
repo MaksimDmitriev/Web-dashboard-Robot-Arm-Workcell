@@ -1,55 +1,62 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
-import { BadRequestException, Body, Controller, Get, Module, Post } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Injectable, Module, OnModuleDestroy, Post } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { commands, crashes } from './sample-data';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { parseCrashBatch } from './crash-validation';
+import { PrismaClient } from './generated/prisma/client';
+
+// One shared database connection pool. Nest closes it when the server stops.
+@Injectable()
+class DatabaseService extends PrismaClient implements OnModuleDestroy {
+  constructor() {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) throw new Error('Set DATABASE_URL, for example by copying .env.example to .env.');
+    super({ adapter: new PrismaPg({ connectionString }) });
+  }
+
+  async onModuleDestroy() {
+    await this.$disconnect();
+  }
+}
 
 // A controller connects HTTP requests to ordinary TypeScript methods.
 @Controller('api')
 class ReportsController {
+  // @Inject names the class explicitly: tsx, which runs the dev server, does not emit the type metadata Nest would need.
+  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+
   @Get('crashes')
   getCrashes() {
-    return crashes;
+    return this.db.crash.findMany({ orderBy: { occurredAt: 'desc' } });
   }
 
   @Get('commands')
   getCommands() {
-    return commands;
+    return this.db.command.findMany({ orderBy: { occurredAt: 'desc' } });
   }
 
   @Post('crashes')
-  addCrash(@Body() body: unknown) {
+  async addCrashes(@Body() body: unknown) {
     // Browser checks help users; server checks also protect the API itself.
-    if (typeof body !== 'object' || body === null) {
-      throw new BadRequestException('Send a JSON object.');
-    }
-    const { platform, message, stackTrace } = body as Record<string, unknown>;
-    if (platform !== 'Android' && platform !== 'iOS') {
-      throw new BadRequestException('Platform must be Android or iOS.');
-    }
-    if (typeof message !== 'string' || !message.trim() || message.length > 200) {
-      throw new BadRequestException('Message must contain 1–200 characters.');
-    }
-    if (typeof stackTrace !== 'string' || stackTrace.length > 5000) {
-      throw new BadRequestException('Stack trace must be text, up to 5,000 characters.');
-    }
-    const crash = {
-      id: randomUUID(), platform, message: message.trim(),
-      stackTrace: stackTrace.trim(), createdAt: new Date().toISOString(),
-    };
-    crashes.unshift(crash);
-    return crash;
+    const crashes = parseCrashBatch(body);
+    // A crash whose clientReportId is already stored is skipped, so the app can safely send a batch again.
+    const { count } = await this.db.crash.createMany({ data: crashes, skipDuplicates: true });
+    return { saved: count, skipped: crashes.length - count };
   }
 }
 
-// The module tells Nest which controller belongs to this small application.
-@Module({ controllers: [ReportsController] })
+// The module tells Nest which controller and services belong to this small application.
+@Module({ controllers: [ReportsController], providers: [DatabaseService] })
 class AppModule {}
 
 async function start() {
   const app = await NestFactory.create(AppModule);
-  await app.listen(process.env.PORT ?? 3001, '127.0.0.1');
-  console.log('API listening on http://127.0.0.1:' + (process.env.PORT ?? 3001));
+  app.enableShutdownHooks();
+  const port = process.env.PORT ?? 3001;
+  // 0.0.0.0 accepts connections from every device on the home network, such as the phone sending crashes.
+  // The router keeps the internet out; see "Who can reach it" in the README.
+  await app.listen(port, '0.0.0.0');
+  console.log(`API listening on port ${port} for this computer and the home network, for example http://127.0.0.1:${port}`);
 }
 
 start().catch((error: unknown) => {
