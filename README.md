@@ -18,7 +18,7 @@ Install **Node.js 22.12+** (Node 24 works) and **Docker Desktop**, then open a t
 ```sh
 npm install              # Also generates the Prisma client
 cp .env.example .env     # The database address; .env is not committed
-npm run db:up            # Start PostgreSQL in Docker
+npm run db:up            # Start PostgreSQL in Docker. Docker must be launched before this step
 npm run db:migrate       # Create the tables
 npm run dev
 ```
