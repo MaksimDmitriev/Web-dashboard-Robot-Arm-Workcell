@@ -167,8 +167,6 @@ npm test        # Run the API tests, then the React component tests
 npm run build  # Type-check and compile both applications
 ```
 
-The API tests and the React unit tests are up to date. The Playwright tests have not been updated for the database yet, so they fail until [#7](https://github.com/MaksimDmitriev/Web-dashboard-Robot-Arm-Workcell/issues/7) is done.
-
 | Suite | Tests | Command | Data |
 |---|---|---|---|
 | API tests | the server | `npm run test:api` | real test database with fixed rows |
@@ -187,6 +185,8 @@ Start PostgreSQL first (`npm run db:up`) for the API and Playwright tests, and D
 ### End-to-end tests and screenshots
 
 `e2e/dashboard.spec.ts` uses Playwright to open the real app (Vite and the API) in Chromium at the three Figma sizes (390, 1024 and 1440 px wide), in light and dark mode. It checks both pages and compares a full-page screenshot of each with the baselines in `e2e/screenshots`. A changed pixel fails the test, so unintended layout changes are caught.
+
+Playwright starts its own API (port 3102) and page (port 5174), so it never reuses your development servers. Before the API starts, `npm run db:test:reset` fills the `workcell_test` database with `prisma/test-seed.json`, so the screenshots always show the same rows. In Docker, the tests reach PostgreSQL by joining its Docker network, where the database is called `db`; CI does the same with a PostgreSQL service container.
 
 Fonts render slightly differently on macOS and Linux, so screenshots are recorded and compared in Playwright's official Linux image, the same one CI uses. Start Docker Desktop, then:
 

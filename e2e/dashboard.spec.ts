@@ -24,7 +24,8 @@ for (const size of sizes) {
         await page.goto('/');
         await page.getByRole('button', { name: 'Crashes' }).click();
         await expect(page.getByRole('heading', { name: 'Recent crashes' })).toBeVisible();
-        await expect(page.getByRole('cell', { name: 'Robot connection timed out' })).toBeVisible();
+        // The first line of the newest crash in prisma/test-seed.json.
+        await expect(page.getByText('java.net.SocketTimeoutException: Robot connection timed out')).toBeVisible();
         await expect(page).toHaveScreenshot(`crashes-${size.name}-${colorScheme}.png`, { fullPage: true });
       });
     });

@@ -64,6 +64,22 @@ jobs:
     # The same image as e2e/docker.sh, so screenshots match the committed baselines.
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
+    # PostgreSQL next to the job. The job runs in a container, so it reaches the database by its
+    # service name, db, as e2e/docker.sh does locally.
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: workcell
+          POSTGRES_PASSWORD: workcell
+          POSTGRES_DB: workcell
+        options: >-
+          --health-cmd "pg_isready -U workcell"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql://workcell:workcell@db:5432/workcell_test
 
     steps:
       - name: Download the repository

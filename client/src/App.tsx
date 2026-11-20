@@ -79,11 +79,13 @@ function Cell({ column, value }: { column: string; value: string }) {
 }
 
 // A table that shows the given columns of each row. On wide screens it scrolls sideways when the columns do not fit.
+// The scrolling area is focusable so keyboard users can scroll it, so it needs a name of its own:
+// reusing the panel heading would give two areas on the page the same name.
 function RecordsTable<Row extends Record<string, string>>(
-  { columns, rows, rowKey }: { columns: (keyof Row & string)[]; rows: Row[]; rowKey: keyof Row & string },
+  { label, columns, rows, rowKey }: { label: string; columns: (keyof Row & string)[]; rows: Row[]; rowKey: keyof Row & string },
 ) {
   return (
-    <div className="table-scroll" role="region" aria-labelledby="panel-title" tabIndex={0}>
+    <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
       <table>
         <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
         <tbody>{rows.map((row) => (
@@ -164,14 +166,14 @@ export default function App() {
             <section className="panel" aria-labelledby="panel-title">
               <div className="panel-heading"><h2 id="panel-title">Recent commands</h2><span>{count(commands.length, 'command', 'commands')}</span></div>
               {commands.length === 0 ? <p className="empty">No commands yet.</p> : (
-                <RecordsTable columns={commandColumns} rows={commands} rowKey="clientEventId" />
+                <RecordsTable label="Commands table" columns={commandColumns} rows={commands} rowKey="clientEventId" />
               )}
             </section>
           ) : (
             <section className="panel" aria-labelledby="panel-title">
               <div className="panel-heading"><h2 id="panel-title">Recent crashes</h2><span>{count(crashes.length, 'crash', 'crashes')}</span></div>
               {crashes.length === 0 ? <p className="empty">No crashes yet.</p> : (
-                <RecordsTable columns={crashColumns} rows={crashes} rowKey="clientReportId" />
+                <RecordsTable label="Crashes table" columns={crashColumns} rows={crashes} rowKey="clientReportId" />
               )}
             </section>
           )}
