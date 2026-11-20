@@ -52,8 +52,11 @@ class AppModule {}
 async function start() {
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();
-  await app.listen(process.env.PORT ?? 3001, '127.0.0.1');
-  console.log('API listening on http://127.0.0.1:' + (process.env.PORT ?? 3001));
+  const port = process.env.PORT ?? 3001;
+  // 0.0.0.0 accepts connections from every device on the home network, such as the phone sending crashes.
+  // The router keeps the internet out; see "Who can reach it" in the README.
+  await app.listen(port, '0.0.0.0');
+  console.log(`API listening on port ${port} for this computer and the home network, for example http://127.0.0.1:${port}`);
 }
 
 start().catch((error: unknown) => {

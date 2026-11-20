@@ -5,7 +5,8 @@ export default defineConfig({
   root: 'client',
   plugins: [react()],
   server: {
-    host: '127.0.0.1',
+    // 0.0.0.0 lets other devices on the home network open the dashboard. Vite prints the network address.
+    host: '0.0.0.0',
     port: 5173,
     strictPort: true,
     proxy: { '/api': 'http://127.0.0.1:3001' },

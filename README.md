@@ -25,7 +25,17 @@ npm run dev
 
 Open **http://127.0.0.1:5173**. Keep the terminal running; press **Ctrl+C** to stop both processes. Next time, start Docker Desktop, then run `npm run db:up` and `npm run dev`.
 
-The frontend uses port **5173**, the backend **3001**, and PostgreSQL **5432**. All bind to your own computer. If a port is occupied, stop the other application first. Reports reload on page load or when you click **Refresh**; there is no live feed yet.
+The frontend uses port **5173**, the backend **3001**, and PostgreSQL **5432**. If a port is occupied, stop the other application first. Reports reload on page load or when you click **Refresh**; there is no live feed yet.
+
+### Who can reach it
+
+The project is meant for one home network: the phone, the robot and this computer share the same Wi-Fi router.
+
+- The **dashboard page (5173)** and the **API (3001)** listen on `0.0.0.0`, so any device on your Wi-Fi can open them with this computer's address, for example `http://192.168.1.4:5173` or `http://192.168.1.4:3001/api/crashes`. When `npm run dev` starts, Vite prints the address under **Network**. That is how a real phone sends crash reports.
+- **PostgreSQL (5432)** listens only on `127.0.0.1`, so only programs on this computer, such as the API, can use it. Other devices always go through the API.
+- The internet can't reach any of them: home addresses like `192.168.1.x` are private, and the router drops connections nobody inside asked for. Don't set up port forwarding, DMZ or UPnP for these ports.
+- The API has no login, so anyone on your Wi-Fi can read and send reports. That is acceptable at home. Stop `npm run dev` before joining a Wi-Fi you don't control, such as in a café, because everyone on that network could reach it too.
+- Ask your router to always give this computer the same address (a "DHCP reservation"), so the address the phone uses keeps working.
 
 `npm run db:migrate` also runs after you change `prisma/schema.prisma`: it writes a new SQL migration to `prisma/migrations` and applies it. To start over with an empty database, run `docker compose down -v` (this deletes all rows), then `npm run db:up` and `npm run db:migrate`.
 
@@ -53,6 +63,38 @@ When you add a report with `curl`:
 4. When you click **Refresh**, React fetches `/api/crashes` again; Prisma reads the rows newest first and the table is redrawn.
 
 The proxy forwards browser requests to the backend. This keeps the frontend code using `/api/...` without requiring cross-origin configuration for this local lesson.
+
+### The home network
+
+The phone, the robot and this computer are on the same home Wi-Fi. The addresses are examples; your router assigns the real ones.
+
+```text
+                        Wi-Fi router 192.168.1.1
+                 ┌──────────────┼──────────────────┐
+                 │              │                  │
+        Robot 192.168.1.2   Phone 192.168.1.3   Computer 192.168.1.4
+        ┌───────────────┐   ┌──────────────┐   ┌───────────────────────────────┐
+        │ Robot API     │◀──│ Android app  │──▶│ Dashboard API (NestJS)  :3001 │
+        │ :8000         │   └──────────────┘   │        │                      │
+        └───────────────┘    commands → robot  │        ▼ 127.0.0.1:5432       │
+                             crashes → computer│ PostgreSQL (Docker)           │
+                                               │                               │
+                                               │ Dashboard page (Vite)   :5173 │
+                                               │  ▲ opened in a browser        │
+                                               └───────────────────────────────┘
+```
+
+The IP address picks the device; the port picks the program on that device. `127.0.0.1` always means "this same device".
+
+| From | To | Address | What |
+|---|---|---|---|
+| Phone app | Robot API | `192.168.1.2:8000` | Move commands and reading the robot's state |
+| Phone app | Dashboard API | `192.168.1.4:3001/api/crashes` | Crash reports, sent when the app starts |
+| A browser on any device | Dashboard page | `192.168.1.4:5173` (or `127.0.0.1:5173` on this computer) | Showing the dashboard |
+| Dashboard page | Dashboard API | `/api/...`, forwarded by Vite to `127.0.0.1:3001` | Reading crashes and commands |
+| Dashboard API | PostgreSQL | `127.0.0.1:5432` | Storing and reading rows |
+
+Only the API talks to PostgreSQL, and they run on the same computer. See [Who can reach it](#who-can-reach-it) for what is open to the network.
 
 ## Why these tools?
 
