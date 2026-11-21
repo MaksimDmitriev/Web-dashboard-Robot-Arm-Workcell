@@ -10,7 +10,7 @@ const sizes = [
 ];
 const themes = ['light', 'dark'] as const;
 const pages = [
-  { name: 'command history', button: 'Command history', heading: 'Recent commands' },
+  { name: 'events', button: 'Events', heading: 'Recent events' },
   { name: 'crashes', button: 'Crashes', heading: 'Recent crashes' },
 ];
 

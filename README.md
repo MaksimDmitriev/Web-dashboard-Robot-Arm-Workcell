@@ -2,7 +2,7 @@
 
 A small local application for learning full-stack development. It has two sections:
 
-- **Command history:** robot command events from the mobile apps. The table has no rows yet; more columns will follow.
+- **Events:** activity reported by the mobile apps, with a `params` column for event-specific key-value pairs.
 - **Crashes:** crash reports from the Android/iOS apps. Send test reports through the API (see [API reference](#api-reference)).
 
 Each section shows every column of its database table, like `SELECT *`.
@@ -41,14 +41,14 @@ The project is meant for one home network: the phone, the robot and this compute
 
 To delete all rows but keep the tables, execute this command in a terminal while PostgreSQL is running in Docker:
 ```sh
-docker compose exec db psql -U workcell -d workcell -c "TRUNCATE crashes, commands;"
+docker compose exec db psql -U workcell -d workcell -c "TRUNCATE crashes, events;"
 ```
 
 ## The architecture
 
 ```text
 Browser: React page
-    │ fetch('/api/crashes') or fetch('/api/commands')
+    │ fetch('/api/crashes') or fetch('/api/events')
     ▼
 Vite development server (5173) forwards /api requests
     ▼
@@ -96,7 +96,7 @@ The IP address picks the device; the port picks the program on that device. `127
 | Phone app | Robot API | `192.168.1.2:8000` | Move commands and reading the robot's state |
 | Phone app | Dashboard API | `192.168.1.4:3001/api/crashes` | Crash reports, sent when the app starts |
 | A browser on any device | Dashboard page | `192.168.1.4:5173` (or `127.0.0.1:5173` on this computer) | Showing the dashboard |
-| Dashboard page | Dashboard API | `/api/...`, forwarded by Vite to `127.0.0.1:3001` | Reading crashes and commands |
+| Dashboard page | Dashboard API | `/api/...`, forwarded by Vite to `127.0.0.1:3001` | Reading crashes and events |
 | Dashboard API | PostgreSQL | `127.0.0.1:5432` | Storing and reading rows |
 
 Only the API talks to PostgreSQL, and they run on the same computer. See [Who can reach it](#who-can-reach-it) for what is open to the network.
@@ -136,7 +136,8 @@ We keep the routes together in one backend file for now. `DatabaseService` is th
 | --- | --- | --- |
 | GET | `/api/crashes` | Every crash, newest `occurredAt` first |
 | POST | `/api/crashes` | Save 1–10 crashes; returns `{ "saved": 2, "skipped": 0 }` (HTTP 201) |
-| GET | `/api/commands` | Every command event, newest `occurredAt` first; read-only for now |
+| GET | `/api/events` | Every event, newest `occurredAt` first |
+| POST | `/api/events` | Save 1–10 events and return `{ "saved": 2, "skipped": 0 }` (HTTP 201) |
 
 The POST body is a JSON array of 1–10 crashes, even for one crash. Every field is required:
 
@@ -162,7 +163,22 @@ curl -X POST http://127.0.0.1:3001/api/crashes \
   -d '[{"clientReportId":"3f6c0d2e-8b1a-4c5d-9e7f-0a1b2c3d4e5f","platform":"Android","appId":"sg.maksim.robot.workcell","appVersion":"1.0","buildType":"debug","deviceModel":"Google Pixel 8","osVersion":"Android 16 (SDK 36)","thread":"main","stackTrace":"java.lang.IllegalStateException: My first test crash","occurredAt":"2026-11-19T01:10:14.123Z"}]'
 ```
 
-Click **Refresh** in the page to see a report added through `curl`.
+### Event payloads
+
+Send a JSON array of 1–10 events, even for one event. Each event needs a UUID in `clientEventId`, an ISO 8601 timestamp with a time zone in `occurredAt`, an `event` name up to 255 characters, and a `params` JSON object. Use `{}` for an event with no additional values. Each event can define its own keys and use numbers, strings, nested objects, arrays, booleans, or null as values.
+
+The API skips duplicate `clientEventId` values so clients can retry a request. If an event fails validation, the API returns HTTP 400 and saves none of the batch. The migration preserves existing rows and gives them empty `params` objects.
+
+```sh
+api=http://127.0.0.1:3001/api
+curl -sS "$api/events" -H 'Content-Type: application/json' \
+  -d '[{"clientEventId":"c93f94a4-3a7c-4d20-8d0f-8f3d1ed88c01","occurredAt":"2026-11-21T09:00:00+08:00","event":"Joint angle confirmed","params":{"angle":-90}}]'
+curl -sS "$api/events" -H 'Content-Type: application/json' \
+  -d '[{"clientEventId":"c93f94a4-3a7c-4d20-8d0f-8f3d1ed88c02","occurredAt":"2026-11-21T09:01:00+08:00","event":"Send position to robot","params":{"position":{"x":1,"y":2,"z":3},"source":"manual"}}]'
+curl -sS "$api/events"
+```
+
+These requests log activity in the dashboard. Open **Events** and click **Refresh** to see the new rows. Each POST saves one row the first time and reports it as skipped on a retry.
 
 ## Check your changes
 

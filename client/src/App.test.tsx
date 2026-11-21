@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 // The rows as the API returns them: every column of the database table.
-const commands = [
-  { clientEventId: '4fad8d4c-7a5e-41c2-9e95-b3605ca13e05', occurredAt: '2026-11-12T07:04:18.000Z', event: 'Set joint angles' },
-  { clientEventId: '50be9e5d-8b6f-42d3-8fa6-c4716db24f06', occurredAt: '2026-11-12T07:03:52.000Z', event: 'Move to position' },
+const events = [
+  { clientEventId: '4fad8d4c-7a5e-41c2-9e95-b3605ca13e05', occurredAt: '2026-11-12T07:04:18.000Z', event: 'Joint angle confirmed', params: { angle: -90 } },
+  { clientEventId: '50be9e5d-8b6f-42d3-8fa6-c4716db24f06', occurredAt: '2026-11-12T07:03:52.000Z', event: 'Send position to robot', params: { position: { x: 1, y: 2, z: 3 }, source: 'manual' } },
 ];
 const stackTrace =
   'java.net.SocketTimeoutException: Robot connection timed out\n\tat sg.maksim.robot.workcell.data.RobotClient.sendCommand(RobotClient.kt:42)';
@@ -30,7 +30,7 @@ const cellTexts = (row: HTMLElement) => within(row).getAllByRole('cell').map((ce
 
 // Replace the browser's fetch with a tiny fake API that answers each URL with fixed JSON.
 function mockApi() {
-  const responses: Record<string, unknown> = { '/api/commands': commands, '/api/crashes': crashes };
+  const responses: Record<string, unknown> = { '/api/events': events, '/api/crashes': crashes };
   const fetchMock = vi.fn(async (url: string) => Response.json(responses[url]));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -53,17 +53,20 @@ afterEach(() => {
 });
 
 describe('App', () => {
-  it('shows every command column, newest first', async () => {
+  it('shows events newest first with each key-value pair in the params column', async () => {
     mockApi();
     render(<App />);
 
     const table = await screen.findByRole('table');
-    expect(columnHeaders(table)).toEqual(['clientEventId', 'occurredAt', 'event']);
+    expect(columnHeaders(table)).toEqual(['occurredAt', 'event', 'params']);
     const [, firstRow, secondRow] = within(table).getAllByRole('row');
-    expect(cellTexts(firstRow)).toEqual(['4fad8d4c-7a5e-41c2-9e95-b3605ca13e05', '2026-11-12T07:04:18.000Z', 'Set joint angles']);
-    expect(cellTexts(secondRow)).toEqual(['50be9e5d-8b6f-42d3-8fa6-c4716db24f06', '2026-11-12T07:03:52.000Z', 'Move to position']);
+    expect(cellTexts(firstRow)).toEqual(['2026-11-12T07:04:18.000Z', 'Joint angle confirmed', 'angle=-90']);
+    const positionCells = within(secondRow).getAllByRole('cell');
+    expect(cellTexts(secondRow).slice(0, 2)).toEqual(['2026-11-12T07:03:52.000Z', 'Send position to robot']);
+    expect(within(positionCells[2]).getByText('position={"x":1,"y":2,"z":3}')).toBeInTheDocument();
+    expect(within(positionCells[2]).getByText('source="manual"')).toBeInTheDocument();
     expect(within(firstRow).getByText('2026-11-12T07:04:18.000Z')).toHaveAttribute('datetime', '2026-11-12T07:04:18.000Z');
-    expect(screen.getByText('2 commands')).toBeInTheDocument();
+    expect(screen.getByText('2 events')).toBeInTheDocument();
   });
 
   it('shows the crash table, time first and without clientReportId, when Crashes is clicked', async () => {

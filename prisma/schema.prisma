@@ -38,12 +38,13 @@ model Crash {
   @@map("crashes")
 }
 
-// Robot command events sent by the mobile apps. More columns will follow.
-model Command {
+// Events reported by the mobile app.
+model Event {
   clientEventId String   @id @map("client_event_id") @db.Uuid
   occurredAt    DateTime @map("occurred_at") @db.Timestamptz(3)
   event         String   @db.VarChar(255)
+  params        Json     @default("{}")
 
   @@index([occurredAt(sort: Desc)])
-  @@map("commands")
+  @@map("events")
 }

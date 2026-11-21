@@ -23,7 +23,7 @@ export default defineConfig({
     {
       // Reset the test database to prisma/test-seed.json first, so every run shows the same rows.
       command: 'npm run db:test:reset && tsx --tsconfig server/tsconfig.json server/main.ts',
-      url: `http://127.0.0.1:${API_PORT}/api/commands`,
+      url: `http://127.0.0.1:${API_PORT}/api/events`,
       env: { PORT: String(API_PORT), DATABASE_URL: TEST_DATABASE_URL },
       reuseExistingServer: !process.env.CI,
     },

@@ -68,14 +68,52 @@ const postCrashes = (body) =>
   fetch(`${baseUrl}/crashes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const getCrashes = async () => (await fetch(`${baseUrl}/crashes`)).json();
 
-test('lists the seeded crashes and commands, newest first', async () => {
+const postEvents = (body) =>
+  fetch(`${baseUrl}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const getEvents = async () => (await fetch(`${baseUrl}/events`)).json();
+
+test('lists the seeded crashes and events, newest first', async () => {
   const crashes = await fetch(`${baseUrl}/crashes`);
   assert.equal(crashes.status, 200);
   assert.deepEqual(await crashes.json(), seed.crashes);
 
-  const commands = await fetch(`${baseUrl}/commands`);
-  assert.equal(commands.status, 200);
-  assert.deepEqual(await commands.json(), seed.commands);
+  const events = await fetch(`${baseUrl}/events`);
+  assert.equal(events.status, 200);
+  assert.deepEqual(await events.json(), seed.events);
+});
+
+test('stores event parameters as JSON and keeps the first copy when retried', async () => {
+  const angle = {
+    clientEventId: '4fad8d4c-7a5e-41c2-9e95-b3605ca13e06',
+    occurredAt: '2026-11-20T01:00:00.000Z',
+    event: 'Joint angle confirmed',
+    params: { angle: -90 },
+  };
+  const position = {
+    clientEventId: '4fad8d4c-7a5e-41c2-9e95-b3605ca13e07',
+    occurredAt: '2026-11-20T01:01:00.000Z',
+    event: 'Send position to robot',
+    params: { position: { x: 1, y: 2, z: 3 }, source: 'manual' },
+  };
+  const first = await postEvents([angle, position]);
+  assert.equal(first.status, 201);
+  assert.deepEqual(await first.json(), { saved: 2, skipped: 0 });
+
+  const retry = await postEvents([{ ...angle, params: {} }]);
+  assert.equal(retry.status, 201);
+  assert.deepEqual(await retry.json(), { saved: 0, skipped: 1 });
+  assert.deepEqual(await getEvents(), [position, angle, ...seed.events]);
+});
+
+test('rejects invalid event params without saving any event in the batch', async () => {
+  const before = await getEvents();
+  const event = { ...seed.events[0], clientEventId: '4fad8d4c-7a5e-41c2-9e95-b3605ca13e08', params: {} };
+  for (const params of [undefined, null, [], 'angle=-90']) {
+    const response = await postEvents([event, { ...event, params }]);
+    assert.equal(response.status, 400);
+    assert.deepEqual((await response.json()).message, ['events[1].params must be a JSON object.']);
+  }
+  assert.deepEqual(await getEvents(), before);
 });
 
 test('saves a batch of crashes and returns them newest first', async () => {

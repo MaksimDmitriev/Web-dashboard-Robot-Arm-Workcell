@@ -18,7 +18,7 @@ async function main() {
   try {
     await db.$transaction([
       db.crash.deleteMany(),
-      db.command.deleteMany(),
+      db.event.deleteMany(),
       db.crash.createMany({
         data: seed.crashes.map((crash) => ({
           ...crash,
@@ -27,11 +27,11 @@ async function main() {
           occurredAt: new Date(crash.occurredAt),
         })),
       }),
-      db.command.createMany({
-        data: seed.commands.map((command) => ({ ...command, occurredAt: new Date(command.occurredAt) })),
+      db.event.createMany({
+        data: seed.events.map((event) => ({ ...event, occurredAt: new Date(event.occurredAt) })),
       }),
     ]);
-    console.log(`Test database reset: ${seed.crashes.length} crashes, ${seed.commands.length} commands.`);
+    console.log(`Test database reset: ${seed.crashes.length} crashes, ${seed.events.length} events.`);
   } finally {
     await db.$disconnect();
   }

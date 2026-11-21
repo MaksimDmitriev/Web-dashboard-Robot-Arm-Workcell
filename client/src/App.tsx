@@ -14,21 +14,22 @@ type Crash = {
   stackTrace: string;
   occurredAt: string;
 };
-type Command = {
+type WorkcellEvent = {
   clientEventId: string;
   occurredAt: string;
   event: string;
+  params: Record<string, unknown>;
 };
-type Tab = 'commands' | 'crashes';
+type Tab = 'events' | 'crashes';
 
-const tabTitles: Record<Tab, string> = { commands: 'Command history', crashes: 'Crashes' };
+const tabTitles: Record<Tab, string> = { events: 'Events', crashes: 'Crashes' };
 
-// The columns shown, time first. clientReportId is only the row key, so it is not shown.
+// The columns shown, time first. The client IDs serve as row keys.
 const crashColumns: (keyof Crash)[] = [
   'occurredAt', 'platform', 'appId', 'appVersion', 'buildType',
   'deviceModel', 'osVersion', 'thread', 'stackTrace',
 ];
-const commandColumns: (keyof Command)[] = ['clientEventId', 'occurredAt', 'event'];
+const eventColumns: (keyof WorkcellEvent)[] = ['occurredAt', 'event', 'params'];
 
 const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
 
@@ -63,7 +64,17 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 }
 
 // One table cell. A stack trace can be 5,000 characters, so the cell shows its first line and a copy button.
-function Cell({ column, value }: { column: string; value: string }) {
+function Cell({ column, value }: { column: string; value: string | WorkcellEvent['params'] }) {
+  if (typeof value === 'object') {
+    const entries = Object.entries(value);
+    return (
+      <td className="event-params" data-label={column}>
+        <div>{entries.length === 0 ? '{}' : entries.map(([key, param]) => (
+          <div key={key}>{key}={JSON.stringify(param)}</div>
+        ))}</div>
+      </td>
+    );
+  }
   if (column === 'stackTrace') {
     return (
       <td className="stack-trace" data-label={column}>
@@ -81,7 +92,7 @@ function Cell({ column, value }: { column: string; value: string }) {
 // A table that shows the given columns of each row. On wide screens it scrolls sideways when the columns do not fit.
 // The scrolling area is focusable so keyboard users can scroll it, so it needs a name of its own:
 // reusing the panel heading would give two areas on the page the same name.
-function RecordsTable<Row extends Record<string, string>>(
+function RecordsTable<Row extends Record<string, string | WorkcellEvent['params']>>(
   { label, columns, rows, rowKey }: { label: string; columns: (keyof Row & string)[]; rows: Row[]; rowKey: keyof Row & string },
 ) {
   return (
@@ -89,7 +100,7 @@ function RecordsTable<Row extends Record<string, string>>(
       <table>
         <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
         <tbody>{rows.map((row) => (
-          <tr key={row[rowKey]}>{columns.map((column) => <Cell key={column} column={column} value={row[column]} />)}</tr>
+          <tr key={String(row[rowKey])}>{columns.map((column) => <Cell key={column} column={column} value={row[column]} />)}</tr>
         ))}</tbody>
       </table>
     </div>
@@ -98,9 +109,9 @@ function RecordsTable<Row extends Record<string, string>>(
 
 export default function App() {
   // State is the information React remembers between screen updates.
-  const [tab, setTab] = useState<Tab>('commands');
+  const [tab, setTab] = useState<Tab>('events');
   const [crashes, setCrashes] = useState<Crash[]>([]);
-  const [commands, setCommands] = useState<Command[]>([]);
+  const [events, setEvents] = useState<WorkcellEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -110,12 +121,12 @@ export default function App() {
     setLoading(true);
     setError('');
     try {
-      const [crashResponse, commandResponse] = await Promise.all([
-        fetch('/api/crashes'), fetch('/api/commands'),
+      const [crashResponse, eventResponse] = await Promise.all([
+        fetch('/api/crashes'), fetch('/api/events'),
       ]);
-      if (!crashResponse.ok || !commandResponse.ok) throw new Error('Request failed');
+      if (!crashResponse.ok || !eventResponse.ok) throw new Error('Request failed');
       setCrashes(await crashResponse.json());
-      setCommands(await commandResponse.json());
+      setEvents(await eventResponse.json());
       setHasLoaded(true);
     } catch {
       setError('Could not load reports. Check that the API is running, then refresh.');
@@ -162,11 +173,11 @@ export default function App() {
             <h1 className="context-title">{title}</h1>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
-          {loading ? <p className="status" role="status">Loading reports…</p> : !hasLoaded ? null : tab === 'commands' ? (
+          {loading ? <p className="status" role="status">Loading reports…</p> : !hasLoaded ? null : tab === 'events' ? (
             <section className="panel" aria-labelledby="panel-title">
-              <div className="panel-heading"><h2 id="panel-title">Recent commands</h2><span>{count(commands.length, 'command', 'commands')}</span></div>
-              {commands.length === 0 ? <p className="empty">No commands yet.</p> : (
-                <RecordsTable label="Commands table" columns={commandColumns} rows={commands} rowKey="clientEventId" />
+              <div className="panel-heading"><h2 id="panel-title">Recent events</h2><span>{count(events.length, 'event', 'events')}</span></div>
+              {events.length === 0 ? <p className="empty">No events yet.</p> : (
+                <RecordsTable label="Events table" columns={eventColumns} rows={events} rowKey="clientEventId" />
               )}
             </section>
           ) : (

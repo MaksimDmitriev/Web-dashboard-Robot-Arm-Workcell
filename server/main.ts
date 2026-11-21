@@ -3,6 +3,7 @@ import { Body, Controller, Get, Inject, Injectable, Module, OnModuleDestroy, Pos
 import { NestFactory } from '@nestjs/core';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { parseCrashBatch } from './crash-validation';
+import { parseEventBatch } from './event-validation';
 import { PrismaClient } from './generated/prisma/client';
 
 // One shared database connection pool. Nest closes it when the server stops.
@@ -30,9 +31,16 @@ class ReportsController {
     return this.db.crash.findMany({ orderBy: { occurredAt: 'desc' } });
   }
 
-  @Get('commands')
-  getCommands() {
-    return this.db.command.findMany({ orderBy: { occurredAt: 'desc' } });
+  @Get('events')
+  getEvents() {
+    return this.db.event.findMany({ orderBy: { occurredAt: 'desc' } });
+  }
+
+  @Post('events')
+  async addEvents(@Body() body: unknown) {
+    const events = parseEventBatch(body);
+    const { count } = await this.db.event.createMany({ data: events, skipDuplicates: true });
+    return { saved: count, skipped: events.length - count };
   }
 
   @Post('crashes')

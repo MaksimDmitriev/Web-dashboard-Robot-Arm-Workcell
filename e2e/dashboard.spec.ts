@@ -13,11 +13,11 @@ for (const size of sizes) {
     test.describe(`${size.name} ${size.width}px, ${colorScheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme });
 
-      test('command history', async ({ page }) => {
+      test('events', async ({ page }) => {
         await page.goto('/');
-        await expect(page.getByRole('heading', { name: 'Recent commands' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Recent events' })).toBeVisible();
         await expect(page.getByRole('table')).toBeVisible();
-        await expect(page).toHaveScreenshot(`commands-${size.name}-${colorScheme}.png`, { fullPage: true });
+        await expect(page).toHaveScreenshot(`events-${size.name}-${colorScheme}.png`, { fullPage: true });
       });
 
       test('crashes', async ({ page }) => {

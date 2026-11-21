@@ -49,12 +49,12 @@
       "occurredAt": "2026-11-12T06:31:46.000Z"
     }
   ],
-  "commands": [
-    { "clientEventId": "4fad8d4c-7a5e-41c2-9e95-b3605ca13e05", "event": "Set joint angles", "occurredAt": "2026-11-12T07:04:18.000Z" },
-    { "clientEventId": "50be9e5d-8b6f-42d3-8fa6-c4716db24f06", "event": "Move to position", "occurredAt": "2026-11-12T07:03:52.000Z" },
-    { "clientEventId": "61cfaf6e-9c7a-43e4-90b7-d5827ec35a07", "event": "Step J6 +", "occurredAt": "2026-11-12T07:02:10.000Z" },
-    { "clientEventId": "72d0b07f-ad8b-44f5-81c8-e6938fd46b08", "event": "Set joint angles", "occurredAt": "2026-11-12T06:59:44.000Z" },
-    { "clientEventId": "83e1c18a-be9c-45a6-92d9-f7a490e57c09", "event": "Move to position", "occurredAt": "2026-11-12T06:58:03.000Z" },
-    { "clientEventId": "94f2d29b-cfad-46b7-83ea-08b5a1f68d0a", "event": "Step J4 −", "occurredAt": "2026-11-12T06:56:27.000Z" }
+  "events": [
+    { "clientEventId": "4fad8d4c-7a5e-41c2-9e95-b3605ca13e05", "event": "Joint angle confirmed", "occurredAt": "2026-11-12T07:04:18.000Z", "params": { "angle": -90 } },
+    { "clientEventId": "50be9e5d-8b6f-42d3-8fa6-c4716db24f06", "event": "Send position to robot", "occurredAt": "2026-11-12T07:03:52.000Z", "params": { "position": { "x": 1, "y": 2, "z": 3 }, "source": "manual" } },
+    { "clientEventId": "61cfaf6e-9c7a-43e4-90b7-d5827ec35a07", "event": "Step J6 +", "occurredAt": "2026-11-12T07:02:10.000Z", "params": {} },
+    { "clientEventId": "72d0b07f-ad8b-44f5-81c8-e6938fd46b08", "event": "Set joint angles", "occurredAt": "2026-11-12T06:59:44.000Z", "params": {} },
+    { "clientEventId": "83e1c18a-be9c-45a6-92d9-f7a490e57c09", "event": "Move to position", "occurredAt": "2026-11-12T06:58:03.000Z", "params": {} },
+    { "clientEventId": "94f2d29b-cfad-46b7-83ea-08b5a1f68d0a", "event": "Step J4 −", "occurredAt": "2026-11-12T06:56:27.000Z", "params": {} }
   ]
 }
