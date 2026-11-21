@@ -13,7 +13,7 @@ The data lives in a PostgreSQL database, which starts empty and keeps its rows w
 
 ## Run it
 
-Install **Node.js 22.12+** (Node 24 works) and **Docker Desktop**, then open a terminal in this folder:
+Install **Node.js 24** (the version CI uses) and **Docker Desktop**, then open a terminal in this folder:
 
 ```sh
 npm install              # Also generates the Prisma client
@@ -31,13 +31,13 @@ The frontend uses port **5173**, the backend **3001**, and PostgreSQL **5432**. 
 
 The project is meant for one home network: the phone, the robot and this computer share the same Wi-Fi router.
 
-- The **dashboard page (5173)** and the **API (3001)** listen on `0.0.0.0`, so any device on your Wi-Fi can open them with this computer's address, for example `http://192.168.1.4:5173` or `http://192.168.1.4:3001/api/crashes`. When `npm run dev` starts, Vite prints the address under **Network**. That is how a real phone sends crash reports.
+- The **dashboard page (5173)** and the **API (3001)** listen on `0.0.0.0`, so any device on your Wi-Fi can open them with this computer's address, for example `http://192.168.1.4:5173` or `http://192.168.1.4:3001/api/crashes`. When `npm run dev` starts, Vite prints the address under **Network**. You can use that address to test the dashboard or API from a phone.
 - **PostgreSQL (5432)** listens only on `127.0.0.1`, so only programs on this computer, such as the API, can use it. Other devices always go through the API.
 - The internet can't reach any of them: home addresses like `192.168.1.x` are private, and the router drops connections nobody inside asked for. Don't set up port forwarding, DMZ or UPnP for these ports.
 - The API has no login, so anyone on your Wi-Fi can read and send reports. That is acceptable at home. Stop `npm run dev` before joining a Wi-Fi you don't control, such as in a café, because everyone on that network could reach it too.
 - Ask your router to always give this computer the same address (a "DHCP reservation"), so the address the phone uses keeps working.
 
-`npm run db:migrate` also runs after you change `prisma/schema.prisma`: it writes a new SQL migration to `prisma/migrations` and applies it. To start over with an empty database, run `docker compose down -v` (this deletes all rows), then `npm run db:up` and `npm run db:migrate`.
+After changing `prisma/schema.prisma`, run `npm run db:migrate -- --name describe-your-change` to create and apply a named migration, then run `npx prisma generate` to refresh the client. To start over with an empty database, run `docker compose down -v` (this deletes all rows), then `npm run db:up` and `npm run db:migrate`.
 
 To delete all rows but keep the tables, execute this command in a terminal while PostgreSQL is running in Docker:
 ```sh
@@ -71,7 +71,7 @@ The proxy forwards browser requests to the backend. This keeps the frontend code
 
 ### The home network
 
-The phone, the robot and this computer are on the same home Wi-Fi. The addresses are examples; your router assigns the real ones.
+The diagram shows the planned phone and robot connections alongside the current dashboard. The devices share the same home Wi-Fi, and your router assigns their addresses.
 
 ```text
                         Wi-Fi router 192.168.1.1
@@ -139,7 +139,7 @@ We keep the routes together in one backend file for now. `DatabaseService` is th
 | GET | `/api/events` | Every event, newest `occurredAt` first |
 | POST | `/api/events` | Save 1–10 events and return `{ "saved": 2, "skipped": 0 }` (HTTP 201) |
 
-The POST body is a JSON array of 1–10 crashes, even for one crash. Every field is required:
+The crash POST body is a JSON array of 1–10 crashes, even for one crash. Every field is required, and text fields must contain at least one non-whitespace character.
 
 | Field | Rule |
 | --- | --- |
@@ -165,7 +165,7 @@ curl -X POST http://127.0.0.1:3001/api/crashes \
 
 ### Event payloads
 
-Send a JSON array of 1–10 events, even for one event. Each event needs a UUID in `clientEventId`, an ISO 8601 timestamp with a time zone in `occurredAt`, an `event` name up to 255 characters, and a `params` JSON object. Use `{}` for an event with no additional values. Each event can define its own keys and use numbers, strings, nested objects, arrays, booleans, or null as values.
+Send a JSON array of 1–10 events, even for one event. Each event needs a UUID in `clientEventId`, an ISO 8601 timestamp with a time zone in `occurredAt`, a nonblank `event` name up to 255 characters, and a `params` JSON object. Use `{}` for an event with no additional values. Each event can define its own keys and use numbers, strings, nested objects, arrays, booleans, or null as values.
 
 The API skips duplicate `clientEventId` values so clients can retry a request. If an event fails validation, the API returns HTTP 400 and saves none of the batch. The migration preserves existing rows and gives them empty `params` objects.
 
@@ -258,6 +258,7 @@ To run the application checks yourself:
 
 ```sh
 npm ci
+npm run db:up
 npm run build
 npm test
 ```
