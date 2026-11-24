@@ -31,10 +31,10 @@ The frontend uses port **5173**, the backend **3001**, and PostgreSQL **5432**. 
 
 The project is meant for one home network: the phone, the robot and this computer share the same Wi-Fi router.
 
-- The **dashboard page (5173)** and the **API (3001)** listen on `0.0.0.0`, so any device on your Wi-Fi can open them with this computer's address, for example `http://192.168.1.4:5173` or `http://192.168.1.4:3001/api/crashes`. When `npm run dev` starts, Vite prints the address under **Network**. You can use that address to test the dashboard or API from a phone.
+- The **dashboard page (5173 in development, 4173 for the built preview)** and the **API (3001)** listen on `0.0.0.0`, so devices on your Wi-Fi can reach them using this computer's address. Vite prints the dashboard URL under **Network**. To reach the API directly from a phone, use the same IP with port 3001, for example `http://192.168.1.4:3001/api/crashes`.
 - **PostgreSQL (5432)** listens only on `127.0.0.1`, so only programs on this computer, such as the API, can use it. Other devices always go through the API.
 - The internet can't reach any of them: home addresses like `192.168.1.x` are private, and the router drops connections nobody inside asked for. Don't set up port forwarding, DMZ or UPnP for these ports.
-- The API has no login, so anyone on your Wi-Fi can read and send reports. That is acceptable at home. Stop `npm run dev` before joining a Wi-Fi you don't control, such as in a café, because everyone on that network could reach it too.
+- The API has no login, so anyone on your Wi-Fi can read and send reports. Stop the dashboard and API servers before joining a Wi-Fi network you don't control.
 - Ask your router to always give this computer the same address (a "DHCP reservation"), so the address the phone uses keeps working.
 
 After changing `prisma/schema.prisma`, run `npm run db:migrate -- --name describe-your-change` to create and apply a named migration, then run `npx prisma generate` to refresh the client. To start over with an empty database, run `docker compose down -v` (this deletes all rows), then `npm run db:up` and `npm run db:migrate`.
@@ -43,6 +43,29 @@ To delete all rows but keep the tables, execute this command in a terminal while
 ```sh
 docker compose exec db psql -U workcell -d workcell -c "TRUNCATE crashes, events;"
 ```
+
+## Build and run on your home Wi-Fi
+
+Open Docker Desktop and wait for it to finish starting. From the project root, run `npm ci` if you still need to install dependencies, and `cp .env.example .env` if you haven’t created `.env` yet. Stop `npm run dev` if it’s running so the compiled API can use port **3001**.
+
+**Terminal 1** · Build the dashboard, start PostgreSQL, and run the compiled API.
+
+```sh
+npm run build
+npm run db:up
+npx prisma migrate deploy
+node --env-file=.env server/dist/main.js
+```
+
+The build type-checks both applications and writes the frontend to `client/dist` and the backend to `server/dist`. The migration command applies any pending database migrations before the API starts.
+
+**Terminal 2** · From the same project folder, serve the built frontend with Vite’s preview server.
+
+```sh
+npx vite preview --config client/vite.config.mts --host 0.0.0.0
+```
+
+Open **http://localhost:4173** on the host, or open the **Network** URL printed by Vite on a phone connected to the same Wi-Fi. The preview server forwards `/api` requests to the backend on port **3001**. Keep Docker Desktop and both terminals running while you use the dashboard. To pick up code changes, stop both processes, rebuild, and start them again.
 
 ## The architecture
 
@@ -219,8 +242,6 @@ npm run test:e2e:docker -- --update-snapshots   # Record new baselines after an 
 `e2e/accessibility.spec.ts` runs the same Playwright setup with [axe-core](https://github.com/dequelabs/axe-core), the engine behind the accessibility checks in Chrome DevTools and Lighthouse. It audits both pages at every size and theme against WCAG 2.2 A and AA plus axe's best practices, and fails on any violation. Automated tools can't judge everything, so it also checks by hand-written test that **Refresh** keeps keyboard focus while it loads. The audit found two problems, both fixed: the cyan focus ring had too little contrast on white (2.4:1, below the 3:1 minimum), and a `disabled` Refresh button dropped keyboard focus to the page.
 
 Review new screenshots before committing them. When a test fails, open `test-results` to see the expected, actual and difference images. The image tag in `e2e/docker.sh` and `.github/workflows/ci.yml` must match the installed `@playwright/test` version.
-
-Frontend build files go to `client/dist`; backend JavaScript goes to `server/dist`. The build command compiles files; it does not set up production hosting. This first lesson is intended to run locally with `npm run dev`.
 
 ## GitHub Actions — the small CI pipeline
 
