@@ -29,8 +29,8 @@ const columnHeaders = (table: HTMLElement) => within(table).getAllByRole('column
 const cellTexts = (row: HTMLElement) => within(row).getAllByRole('cell').map((cell) => cell.textContent);
 
 // Replace the browser's fetch with a tiny fake API that answers each URL with fixed JSON.
-function mockApi() {
-  const responses: Record<string, unknown> = { '/api/events': events, '/api/crashes': crashes };
+function mockApi(eventRows: unknown = events) {
+  const responses: Record<string, unknown> = { '/api/events': eventRows, '/api/crashes': crashes };
   const fetchMock = vi.fn(async (url: string) => Response.json(responses[url]));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -67,6 +67,21 @@ describe('App', () => {
     expect(within(positionCells[2]).getByText('source="manual"')).toBeInTheDocument();
     expect(within(firstRow).getByText('2026-11-12T07:04:18.000Z')).toHaveAttribute('datetime', '2026-11-12T07:04:18.000Z');
     expect(screen.getByText('2 events')).toBeInTheDocument();
+  });
+
+  it('renders HTTP body strings as text and preserves null bodies', async () => {
+    const body = '{"joints": {"J1": 0.0}}';
+    const httpEvents = [
+      { ...events[0], event: 'RESPONSE', params: { body, status: '200' } },
+      { ...events[1], event: 'REQUEST', params: { body: null, endpoint: '/state' } },
+    ];
+    mockApi(httpEvents);
+    render(<App />);
+
+    expect(await screen.findByText('body=' + body)).toBeInTheDocument();
+    expect(screen.getByText('body=null')).toBeInTheDocument();
+    expect(screen.getByText('status="200"')).toBeInTheDocument();
+    expect(screen.getByText('endpoint="/state"')).toBeInTheDocument();
   });
 
   it('shows the crash table, time first and without clientReportId, when Crashes is clicked', async () => {

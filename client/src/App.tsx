@@ -70,7 +70,7 @@ function Cell({ column, value }: { column: string; value: string | WorkcellEvent
     return (
       <td className="event-params" data-label={column}>
         <div>{entries.length === 0 ? '{}' : entries.map(([key, param]) => (
-          <div key={key}>{key}={JSON.stringify(param)}</div>
+          <div key={key}>{key}={key === 'body' && typeof param === 'string' ? param : JSON.stringify(param)}</div>
         ))}</div>
       </td>
     );
