@@ -200,7 +200,7 @@ export default function App() {
           {loading && <p className="status" role="status">Loading reports…</p>}
           {page && (
             <section className="panel" aria-labelledby="panel-title">
-              <div className="panel-heading"><h2 id="panel-title">Recent {tab}</h2><span>{count(page.items.length, singular, tab)}</span></div>
+              <div className="panel-heading"><h2 id="panel-title">{`Recent ${tab}`}</h2><span>{count(page.items.length, singular, tab)}</span></div>
               {page.items.length === 0 && <p className="empty">No {tab} yet.</p>}
               {tab === 'events' && events.page && events.page.items.length > 0 && (
                 <RecordsTable label="Events table" columns={eventColumns} rows={events.page.items} rowKey="clientEventId" />
