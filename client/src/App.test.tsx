@@ -30,8 +30,8 @@ const cellTexts = (row: HTMLElement) => within(row).getAllByRole('cell').map((ce
 
 // Replace the browser's fetch with a tiny fake API that answers each URL with fixed JSON.
 function mockApi(eventRows: unknown = events) {
-  const responses: Record<string, unknown> = { '/api/events': eventRows, '/api/crashes': crashes };
-  const fetchMock = vi.fn(async (url: string) => Response.json(responses[url]));
+  const responses: Record<string, unknown> = { '/api/events?cursor=': eventRows, '/api/crashes?cursor=': crashes };
+  const fetchMock = vi.fn(async (url: string) => Response.json({ items: responses[url], nextCursor: null }));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -151,8 +151,34 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
+  it('pages through events, keeps the page when switching tabs, and resets on refresh', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/events?cursor=older') return Response.json({ items: [events[1]], nextCursor: null });
+      if (url === '/api/events?cursor=') return Response.json({ items: [events[0]], nextCursor: 'older' });
+      return Response.json({ items: crashes, nextCursor: null });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Send position to robot')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(screen.getByText('Joint angle confirmed')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    await user.click(screen.getByRole('button', { name: 'Crashes' }));
+    expect(screen.getByRole('heading', { name: 'Recent crashes' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Events' }));
+    expect(screen.getByText('Page 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Page 1')).toBeInTheDocument();
   });
 });
 
