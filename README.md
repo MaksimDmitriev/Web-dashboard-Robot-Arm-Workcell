@@ -237,6 +237,53 @@ NODE
 
 Open **Events** and click **Refresh** to see the sample rows.
 
+#### Push 35 sample crashes
+
+With `npm run dev` running, paste this into a second terminal. It sends four batches of 10, 10, 10, and 5 crash reports. Each report gets a fresh UUID and a randomly chosen short or long stack trace.
+
+```sh
+node --input-type=module <<'NODE'
+import { randomInt, randomUUID } from 'node:crypto';
+
+const now = Date.now();
+const crashes = Array.from({ length: 35 }, (_, index) => {
+  const frameCount = randomInt(2) === 0 ? randomInt(1, 4) : randomInt(20, 46);
+  const frames = Array.from({ length: frameCount }, (_, frame) =>
+    `\tat sg.maksim.robot.workcell.SampleCrash.step${frame + 1}(SampleCrash.kt:${frame + 10})`,
+  );
+
+  return {
+    clientReportId: randomUUID(),
+    occurredAt: new Date(now - (34 - index) * 1000).toISOString(),
+    platform: 'Android',
+    appId: 'sg.maksim.robot.workcell',
+    appVersion: '1.0',
+    buildType: 'debug',
+    deviceModel: 'Google Pixel 8',
+    osVersion: 'Android 16 (SDK 36)',
+    thread: 'main',
+    stackTrace: [`java.lang.IllegalStateException: Sample crash ${index + 1}`, ...frames].join('\n'),
+  };
+});
+
+for (let offset = 0; offset < crashes.length; offset += 10) {
+  const batch = crashes.slice(offset, offset + 10);
+  const response = await fetch('http://127.0.0.1:3001/api/crashes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(batch),
+  });
+  const result = await response.text();
+  if (!response.ok) {
+    throw new Error(`Crashes ${offset + 1}–${offset + batch.length}: HTTP ${response.status} ${result}`);
+  }
+  console.log(result);
+}
+NODE
+```
+
+Open **Crashes** and click **Refresh** to see the sample rows.
+
 ## Check your changes
 
 ```sh
