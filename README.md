@@ -203,6 +203,40 @@ curl -sS "$api/events"
 
 These requests log activity in the dashboard. Open **Events** and click **Refresh** to see the new rows. Each POST saves one row the first time and reports it as skipped on a retry.
 
+#### Push 35 sample events
+
+With `npm run dev` running, paste this into a second terminal. It sends four batches of 10, 10, 10, and 5 events. Each run generates fresh UUIDs and adds 35 rows when all four requests succeed.
+
+```sh
+node --input-type=module <<'NODE'
+import { randomUUID } from 'node:crypto';
+
+const now = Date.now();
+const events = Array.from({ length: 35 }, (_, index) => ({
+  clientEventId: randomUUID(),
+  occurredAt: new Date(now - (34 - index) * 1000).toISOString(),
+  event: 'Joint angle confirmed',
+  params: { angle: -90 + index * 5 },
+}));
+
+for (let offset = 0; offset < events.length; offset += 10) {
+  const batch = events.slice(offset, offset + 10);
+  const response = await fetch('http://127.0.0.1:3001/api/events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(batch),
+  });
+  const result = await response.text();
+  if (!response.ok) {
+    throw new Error(`Events ${offset + 1}–${offset + batch.length}: HTTP ${response.status} ${result}`);
+  }
+  console.log(result);
+}
+NODE
+```
+
+Open **Events** and click **Refresh** to see the sample rows.
+
 ## Check your changes
 
 ```sh
