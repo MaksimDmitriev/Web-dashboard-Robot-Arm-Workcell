@@ -31,7 +31,24 @@ const crashColumns: (keyof Crash)[] = [
 ];
 const eventColumns: (keyof WorkcellEvent)[] = ['occurredAt', 'event', 'params'];
 
-const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
+function csvCell(value: string | WorkcellEvent['params']) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  // Keep report text from being interpreted as a spreadsheet formula.
+  const safeText = /^[\t\r\n]|^\s*[=+\-@]/u.test(text) ? `'${text}` : text;
+  return `"${safeText.replaceAll('"', '""')}"`;
+}
+
+function saveCsv<Row extends Record<string, string | WorkcellEvent['params']>>(
+  tab: Tab, columns: (keyof Row & string)[], rows: Row[],
+) {
+  const lines = [columns.join(','), ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(','))];
+  const url = URL.createObjectURL(new Blob(['\uFEFF', lines.join('\r\n'), '\r\n'], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${tab}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 // Copies `text` to the clipboard. For two seconds the icon shows a check mark, or an error mark if copying failed.
 function CopyButton({ text, label }: { text: string; label: string }) {
@@ -162,7 +179,11 @@ export default function App() {
   const reports = tab === 'events' ? events : crashes;
   const { page, pageIndex, loading, error } = reports;
   const title = tabTitles[tab];
-  const singular = tab === 'events' ? 'event' : 'crash';
+
+  function saveCurrentPage() {
+    if (tab === 'events' && events.page?.items.length) saveCsv(tab, eventColumns, events.page.items);
+    if (tab === 'crashes' && crashes.page?.items.length) saveCsv(tab, crashColumns, crashes.page.items);
+  }
 
   return (
     <div className="app">
@@ -200,7 +221,10 @@ export default function App() {
           {loading && <p className="status" role="status">Loading reports…</p>}
           {page && (
             <section className="panel" aria-labelledby="panel-title">
-              <div className="panel-heading"><h2 id="panel-title">{`Recent ${tab}`}</h2><span>{count(page.items.length, singular, tab)}</span></div>
+              <div className="panel-heading">
+                <h2 id="panel-title">{`Recent ${tab}`}</h2>
+                <button className="save-csv" disabled={page.items.length === 0} onClick={saveCurrentPage}>Save to CSV</button>
+              </div>
               {page.items.length === 0 && <p className="empty">No {tab} yet.</p>}
               {tab === 'events' && events.page && events.page.items.length > 0 && (
                 <RecordsTable label="Events table" columns={eventColumns} rows={events.page.items} rowKey="clientEventId" />

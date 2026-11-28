@@ -66,7 +66,7 @@ describe('App', () => {
     expect(within(positionCells[2]).getByText('position={"x":1,"y":2,"z":3}')).toBeInTheDocument();
     expect(within(positionCells[2]).getByText('source="manual"')).toBeInTheDocument();
     expect(within(firstRow).getByText('2026-11-12T07:04:18.000Z')).toHaveAttribute('datetime', '2026-11-12T07:04:18.000Z');
-    expect(screen.getByText('2 events')).toBeInTheDocument();
+    expect(screen.queryByText('2 events')).not.toBeInTheDocument();
   });
 
   it('renders HTTP body strings as text and preserves null bodies', async () => {
@@ -104,7 +104,7 @@ describe('App', () => {
       'Android 16 (SDK 36)', 'main (state=RUNNABLE, daemon=false)', 'java.net.SocketTimeoutException: Robot connection timed out',
     ]);
     expect(screen.queryByText('0b6f4f0e-3c1a-4d8e-9a51-7f2c1e6d9a01')).not.toBeInTheDocument();
-    expect(screen.getByText('1 crash')).toBeInTheDocument();
+    expect(screen.queryByText('1 crash')).not.toBeInTheDocument();
   });
 
   it('copies the whole stack trace when the copy button is clicked', async () => {
@@ -179,6 +179,61 @@ describe('App', () => {
     expect(screen.getByText('Page 2')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByText('Page 1')).toBeInTheDocument();
+  });
+
+  it('downloads only the active page with table columns, JSON params, and full stack traces', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/events?cursor=older') {
+        return Response.json({ items: [{ ...events[1], event: '=test, "quoted"' }], nextCursor: null });
+      }
+      if (url === '/api/events?cursor=') return Response.json({ items: [events[0]], nextCursor: 'older' });
+      return Response.json({ items: crashes, nextCursor: null });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:test');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = createObjectURL;
+      static revokeObjectURL = revokeObjectURL;
+    });
+    const filenames: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      filenames.push(this.download);
+    });
+    try {
+      render(<App />);
+      await user.click(await screen.findByRole('button', { name: 'Next' }));
+      await screen.findByText('Page 2');
+      await user.click(screen.getByRole('button', { name: 'Save to CSV' }));
+
+      const eventCsv = createObjectURL.mock.calls[0][0];
+      expect(eventCsv.type).toBe('text/csv;charset=utf-8');
+      expect(await eventCsv.text()).toBe(
+        'occurredAt,event,params\r\n' +
+        `"2026-11-12T07:03:52.000Z","'=test, ""quoted""","{""position"":{""x"":1,""y"":2,""z"":3},""source"":""manual""}"\r\n`,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Crashes' }));
+      await user.click(screen.getByRole('button', { name: 'Save to CSV' }));
+
+      expect(await createObjectURL.mock.calls[1][0].text()).toBe(
+        'occurredAt,platform,appId,appVersion,buildType,deviceModel,osVersion,thread,stackTrace\r\n' +
+        `"2026-11-12T07:03:52.000Z","Android","sg.maksim.robot.workcell","1.0","debug","Google Pixel 9","Android 16 (SDK 36)","main (state=RUNNABLE, daemon=false)","${stackTrace}"\r\n`,
+      );
+      expect(filenames).toEqual(['events.csv', 'crashes.csv']);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2), { timeout: 2000 });
+    } finally {
+      click.mockRestore();
+    }
+  });
+
+  it('disables CSV export when the current page is empty', async () => {
+    mockApi([]);
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Save to CSV' })).toBeDisabled();
   });
 });
 
