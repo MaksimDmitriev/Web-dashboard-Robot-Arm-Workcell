@@ -156,6 +156,36 @@ test('rejects a body that is not a JSON array of 1–10 crashes', async () => {
   assert.deepEqual(await getCrashes(), before);
 });
 
+for (const [type, idKey, post, template] of [
+  ['crashes', 'clientReportId', postCrashes, seed.crashes[0]],
+  ['events', 'clientEventId', postEvents, seed.events[0]],
+]) {
+  test(`paginates ${type} across a timestamp tie after a newer record arrives`, async () => {
+    const url = `${baseUrl}/${type}?cursor=`;
+    const records = Array.from({ length: 12 }, (_, index) => ({
+      ...template,
+      [idKey]: `bbbbbbbb-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      occurredAt: '2026-11-21T12:00:00.000Z',
+    }));
+    assert.equal((await post(records.slice(0, 10))).status, 201);
+    assert.equal((await post(records.slice(10))).status, 201);
+
+    const first = await (await fetch(url)).json();
+    const expectedIds = records.map((record) => record[idKey]).reverse();
+    assert.deepEqual(first.items.map((record) => record[idKey]), expectedIds.slice(0, 10));
+    assert.ok(first.nextCursor);
+
+    const newest = { ...records[0], [idKey]: 'bbbbbbbb-0000-4000-8000-000000000012', occurredAt: '2026-11-21T13:00:00.000Z' };
+    assert.equal((await post([newest])).status, 201);
+
+    const second = await (await fetch(url + encodeURIComponent(first.nextCursor))).json();
+    assert.deepEqual(second.items.slice(0, 2).map((record) => record[idKey]), expectedIds.slice(10));
+    assert.ok(second.items.every((record) => record[idKey] !== newest[idKey] && !expectedIds.slice(0, 10).includes(record[idKey])));
+    assert.equal(second.nextCursor, null);
+    assert.equal((await fetch(url + 'invalid')).status, 400);
+  });
+}
+
 test('rejects the whole batch when one crash breaks a rule, listing every problem', async () => {
   const before = await getCrashes();
   const valid = crash();

@@ -107,38 +107,62 @@ function RecordsTable<Row extends Record<string, string | WorkcellEvent['params'
   );
 }
 
-export default function App() {
-  // State is the information React remembers between screen updates.
-  const [tab, setTab] = useState<Tab>('events');
-  const [crashes, setCrashes] = useState<Crash[]>([]);
-  const [events, setEvents] = useState<WorkcellEvent[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [error, setError] = useState('');
-  const { theme, toggleTheme } = useTheme();
+type ReportPage<Row> = { items: Row[]; nextCursor: string | null };
 
-  async function loadReports() {
+function useReportPages<Row>(tab: Tab) {
+  const [pages, setPages] = useState<ReportPage<Row>[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function loadPage(cursor = '', signal?: AbortSignal) {
     setLoading(true);
     setError('');
     try {
-      const [crashResponse, eventResponse] = await Promise.all([
-        fetch('/api/crashes'), fetch('/api/events'),
-      ]);
-      if (!crashResponse.ok || !eventResponse.ok) throw new Error('Request failed');
-      setCrashes(await crashResponse.json());
-      setEvents(await eventResponse.json());
-      setHasLoaded(true);
+      const response = await fetch(`/api/${tab}?cursor=${encodeURIComponent(cursor)}`, { signal });
+      if (!response.ok) throw new Error('Request failed');
+      const page: ReportPage<Row> = await response.json();
+      if (signal?.aborted) return;
+      setPages((previous) => cursor ? [...previous, page] : [page]);
+      setPageIndex(cursor ? pageIndex + 1 : 0);
     } catch {
-      setError('Could not load reports. Check that the API is running, then refresh.');
+      if (!signal?.aborted) setError('Could not load reports. Check that the API is running, then refresh.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
-  // An effect runs after React first displays the page.
-  useEffect(() => { void loadReports(); }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadPage('', controller.signal);
+    return () => controller.abort();
+  }, []);
 
+  const page = pages[pageIndex];
+
+  function next() {
+    if (loading || !page?.nextCursor) return;
+    if (pageIndex + 1 < pages.length) setPageIndex(pageIndex + 1);
+    else void loadPage(page.nextCursor);
+  }
+
+  function previous() {
+    if (!loading && pageIndex > 0) setPageIndex(pageIndex - 1);
+  }
+
+  return { page, pageIndex, loading, error, next, previous, refresh: loadPage };
+}
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>('events');
+  const events = useReportPages<WorkcellEvent>('events');
+  const crashes = useReportPages<Crash>('crashes');
+  const { theme, toggleTheme } = useTheme();
+
+  const reports = tab === 'events' ? events : crashes;
+  const { page, pageIndex, loading, error } = reports;
   const title = tabTitles[tab];
+  const singular = tab === 'events' ? 'event' : 'crash';
 
   return (
     <div className="app">
@@ -166,25 +190,30 @@ export default function App() {
             <span className={`icon icon-${theme === 'dark' ? 'light' : 'dark'}-mode`} aria-hidden="true" />
           </button>
           {/* aria-disabled, not disabled: a disabled button drops keyboard focus to the page body. */}
-          <button className="refresh" aria-disabled={loading} onClick={() => { if (!loading) void loadReports(); }}>Refresh</button>
+          <button className="refresh" aria-disabled={loading} onClick={() => { if (!loading) void reports.refresh(); }}>Refresh</button>
         </header>
         <div className="content">
           <div className="page-context">
             <h1 className="context-title">{title}</h1>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
-          {loading ? <p className="status" role="status">Loading reports…</p> : !hasLoaded ? null : tab === 'events' ? (
+          {loading && <p className="status" role="status">Loading reports…</p>}
+          {page && (
             <section className="panel" aria-labelledby="panel-title">
-              <div className="panel-heading"><h2 id="panel-title">Recent events</h2><span>{count(events.length, 'event', 'events')}</span></div>
-              {events.length === 0 ? <p className="empty">No events yet.</p> : (
-                <RecordsTable label="Events table" columns={eventColumns} rows={events} rowKey="clientEventId" />
+              <div className="panel-heading"><h2 id="panel-title">Recent {tab}</h2><span>{count(page.items.length, singular, tab)}</span></div>
+              {page.items.length === 0 && <p className="empty">No {tab} yet.</p>}
+              {tab === 'events' && events.page && events.page.items.length > 0 && (
+                <RecordsTable label="Events table" columns={eventColumns} rows={events.page.items} rowKey="clientEventId" />
               )}
-            </section>
-          ) : (
-            <section className="panel" aria-labelledby="panel-title">
-              <div className="panel-heading"><h2 id="panel-title">Recent crashes</h2><span>{count(crashes.length, 'crash', 'crashes')}</span></div>
-              {crashes.length === 0 ? <p className="empty">No crashes yet.</p> : (
-                <RecordsTable label="Crashes table" columns={crashColumns} rows={crashes} rowKey="clientReportId" />
+              {tab === 'crashes' && crashes.page && crashes.page.items.length > 0 && (
+                <RecordsTable label="Crashes table" columns={crashColumns} rows={crashes.page.items} rowKey="clientReportId" />
+              )}
+              {(pageIndex > 0 || page.nextCursor) && (
+                <div className="pagination" role="group" aria-label={`${title} pagination`}>
+                  <button aria-disabled={loading || pageIndex === 0} onClick={reports.previous}>Previous</button>
+                  <span aria-live="polite">Page {pageIndex + 1}</span>
+                  <button aria-disabled={loading || !page.nextCursor} onClick={reports.next}>Next</button>
+                </div>
               )}
             </section>
           )}

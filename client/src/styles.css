@@ -89,6 +89,9 @@ nav { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .panel { overflow: hidden; background: var(--surface); border: 1px solid var(--outline-variant); border-radius: var(--radius); }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
 .panel-heading h2 { font-size: 16px; font-weight: 600; line-height: 22px; letter-spacing: .1px; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 12px; font-size: 14px; }
+.pagination button { min-height: 36px; padding: 0 10px; border: 1px solid var(--outline-variant); border-radius: var(--radius); background: var(--surface); }
+.pagination button[aria-disabled="true"] { cursor: default; }
 table { display: block; width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
 thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* The headers are the database column names, so they keep their camelCase spelling. */

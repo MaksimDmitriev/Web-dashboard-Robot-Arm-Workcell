@@ -1,10 +1,30 @@
 import 'reflect-metadata';
-import { Body, Controller, Get, Inject, Injectable, Module, OnModuleDestroy, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Inject, Injectable, Module, OnModuleDestroy, Post, Query } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { parseCrashBatch } from './crash-validation';
 import { parseEventBatch } from './event-validation';
 import { PrismaClient } from './generated/prisma/client';
+import { isUuid } from './report-validation';
+
+const pageSize = 10;
+
+function parseCursor(value: unknown) {
+  if (value === '') return undefined;
+  const [timestamp, id, extra] = typeof value === 'string' ? value.split(',') : [];
+  const occurredAt = new Date(timestamp ?? '');
+  if (extra !== undefined || !isUuid(id) || Number.isNaN(occurredAt.getTime()) || occurredAt.toISOString() !== timestamp) {
+    throw new BadRequestException('Invalid pagination cursor.');
+  }
+  return { occurredAt, id };
+}
+
+function reportPage<Row extends { occurredAt: Date }>(rows: Row[], getId: (row: Row) => string) {
+  const items = rows.slice(0, pageSize);
+  const last = items.at(-1);
+  const nextCursor = last && rows.length > pageSize ? `${last.occurredAt.toISOString()},${getId(last)}` : null;
+  return { items, nextCursor };
+}
 
 // One shared database connection pool. Nest closes it when the server stops.
 @Injectable()
@@ -27,13 +47,33 @@ class ReportsController {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
 
   @Get('crashes')
-  getCrashes() {
-    return this.db.crash.findMany({ orderBy: { occurredAt: 'desc' } });
+  async getCrashes(@Query('cursor') cursor: unknown) {
+    if (cursor === undefined) return this.db.crash.findMany({ orderBy: { occurredAt: 'desc' } });
+    const after = parseCursor(cursor);
+    const rows = await this.db.crash.findMany({
+      where: after && { OR: [
+        { occurredAt: { lt: after.occurredAt } },
+        { occurredAt: after.occurredAt, clientReportId: { lt: after.id } },
+      ] },
+      orderBy: [{ occurredAt: 'desc' }, { clientReportId: 'desc' }],
+      take: pageSize + 1,
+    });
+    return reportPage(rows, (row) => row.clientReportId);
   }
 
   @Get('events')
-  getEvents() {
-    return this.db.event.findMany({ orderBy: { occurredAt: 'desc' } });
+  async getEvents(@Query('cursor') cursor: unknown) {
+    if (cursor === undefined) return this.db.event.findMany({ orderBy: { occurredAt: 'desc' } });
+    const after = parseCursor(cursor);
+    const rows = await this.db.event.findMany({
+      where: after && { OR: [
+        { occurredAt: { lt: after.occurredAt } },
+        { occurredAt: after.occurredAt, clientEventId: { lt: after.id } },
+      ] },
+      orderBy: [{ occurredAt: 'desc' }, { clientEventId: 'desc' }],
+      take: pageSize + 1,
+    });
+    return reportPage(rows, (row) => row.clientEventId);
   }
 
   @Post('events')
