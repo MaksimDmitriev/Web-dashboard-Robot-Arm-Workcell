@@ -1,6 +1,6 @@
-# Robot Arm Workcell Dashboard — lesson 1
+# Robot Arm Workcell Dashboard
 
-A small local application for learning full-stack development. It has two sections:
+This web dashboard is part of a full-stack robotics project that includes a frontend, a backend, a robot arm workcell, and an Android app, with an iOS app planned. It has two sections:
 
 - **Events:** activity reported by the mobile apps, with a `params` column for event-specific key-value pairs.
 - **Crashes:** crash reports from the Android/iOS apps. Send test reports through the API (see [API reference](#api-reference)).
@@ -9,7 +9,7 @@ Each section shows every column of its database table, like `SELECT *`.
 
 The page starts in your operating system's light or dark mode; the moon/sun button in the header switches theme and remembers your choice in the browser. It adapts to desktop, tablet, and phone widths.
 
-The data lives in a PostgreSQL database, which starts empty and keeps its rows when the backend or your computer restarts. There is no robot connection yet, and the mobile apps do not upload crashes yet.
+The data lives in a PostgreSQL database, which starts empty and keeps its rows when the backend or your computer restarts.
 
 ## Run it
 
