@@ -5,7 +5,7 @@ This web dashboard is part of a full-stack robotics project that includes a fron
 - **Events:** activity reported by the mobile apps, with a `params` column for event-specific key-value pairs.
 - **Crashes:** crash reports from the Android/iOS apps. Send test reports through the API (see [API reference](#api-reference)).
 
-Each section shows every column of its database table, like `SELECT *`.
+Each section shows its database columns except for the client ID (`clientEventId` or `clientReportId`).
 
 The page starts in your operating system's light or dark mode; the moon/sun button in the header switches theme and remembers your choice in the browser. It adapts to desktop, tablet, and phone widths.
 
@@ -90,11 +90,11 @@ When you add a report with `curl`:
 3. Prisma inserts the crashes in one SQL statement. A crash whose `clientReportId` is already stored is skipped.
 4. When you click **Refresh**, React fetches `/api/crashes` again; Prisma reads the rows newest first and the table is redrawn.
 
-The proxy forwards browser requests to the backend. This keeps the frontend code using `/api/...` without requiring cross-origin configuration for this local lesson.
+The proxy forwards browser requests to the backend. This keeps the frontend code using `/api/...` without requiring cross-origin configuration.
 
 ### The home network
 
-The diagram shows the planned phone and robot connections alongside the current dashboard. The devices share the same home Wi-Fi, and your router assigns their addresses.
+The diagram shows how the Android app connects to the robot and the dashboard API. The devices share the same home Wi-Fi, and your router assigns their addresses. The IP addresses shown are examples.
 
 ```text
                         Wi-Fi router 192.168.1.1
@@ -105,8 +105,8 @@ The diagram shows the planned phone and robot connections alongside the current 
         │ Robot API     │◀──│ Android app  │──▶│ Dashboard API (NestJS)  :3001 │
         │ :8000         │   └──────────────┘   │        │                      │
         └───────────────┘    commands → robot  │        ▼ 127.0.0.1:5432       │
-                             crashes → computer│ PostgreSQL (Docker)           │
-                                               │                               │
+                             events, → computer│ PostgreSQL (Docker)           │
+                             crashes           │                               │
                                                │ Dashboard page (Vite)   :5173 │
                                                │  ▲ opened in a browser        │
                                                └───────────────────────────────┘
@@ -118,6 +118,7 @@ The IP address picks the device; the port picks the program on that device. `127
 |---|---|---|---|
 | Phone app | Robot API | `192.168.1.2:8000` | Move commands and reading the robot's state |
 | Phone app | Dashboard API | `192.168.1.4:3001/api/crashes` | Crash reports, sent when the app starts |
+| Phone app | Dashboard API | `192.168.1.4:3001/api/events` | App activity events |
 | A browser on any device | Dashboard page | `192.168.1.4:5173` (or `127.0.0.1:5173` on this computer) | Showing the dashboard |
 | Dashboard page | Dashboard API | `/api/...`, forwarded by Vite to `127.0.0.1:3001` | Reading crashes and events |
 | Dashboard API | PostgreSQL | `127.0.0.1:5432` | Storing and reading rows |
@@ -126,7 +127,7 @@ Only the API talks to PostgreSQL, and they run on the same computer. See [Who ca
 
 ## Why these tools?
 
-| Tool | Its job in this lesson |
+| Tool | Its role in the project |
 | --- | --- |
 | React | Build the page using components and state. |
 | TypeScript | Check data shapes and catch coding mistakes before running. |
@@ -157,10 +158,12 @@ We keep the routes together in one backend file for now. `DatabaseService` is th
 
 | Method | Path | Result |
 | --- | --- | --- |
-| GET | `/api/crashes` | Every crash, newest `occurredAt` first |
+| GET | `/api/crashes` | Every crash without a cursor, or one page with a cursor |
 | POST | `/api/crashes` | Save 1–10 crashes; returns `{ "saved": 2, "skipped": 0 }` (HTTP 201) |
-| GET | `/api/events` | Every event, newest `occurredAt` first |
+| GET | `/api/events` | Every event without a cursor, or one page with a cursor |
 | POST | `/api/events` | Save 1–10 events and return `{ "saved": 2, "skipped": 0 }` (HTTP 201) |
+
+Both GET endpoints return rows newest `occurredAt` first. Omit `cursor` for a JSON array of all rows. For pagination, send `?cursor=` for the first page. The response is `{ items, nextCursor }`, with up to 10 rows in `items`. Pass the URL-encoded `nextCursor` as `cursor` to fetch the next page. A `null` cursor means there are no more pages.
 
 The crash POST body is a JSON array of 1–10 crashes, even for one crash. Every field is required, and text fields must contain at least one non-whitespace character.
 
