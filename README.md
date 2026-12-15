@@ -29,13 +29,7 @@ The frontend uses port **5173**, the backend **3001**, and PostgreSQL **5432**. 
 
 ### Who can reach it
 
-The project is meant for one home network: the phone, the robot and this computer share the same Wi-Fi router.
-
-- The **dashboard page (5173 in development, 4173 for the built preview)** and the **API (3001)** listen on `0.0.0.0`, so devices on your Wi-Fi can reach them using this computer's address. Vite prints the dashboard URL under **Network**. To reach the API directly from a phone, use the same IP with port 3001, for example `http://192.168.1.4:3001/api/crashes`.
-- **PostgreSQL (5432)** listens only on `127.0.0.1`, so only programs on this computer, such as the API, can use it. Other devices always go through the API.
-- The internet can't reach any of them: home addresses like `192.168.1.x` are private, and the router drops connections nobody inside asked for. Don't set up port forwarding, DMZ or UPnP for these ports.
-- The API has no login, so anyone on your Wi-Fi can read and send reports. Stop the dashboard and API servers before joining a Wi-Fi network you don't control.
-- Ask your router to always give this computer the same address (a "DHCP reservation"), so the address the phone uses keeps working.
+Vite's development server listens on port **5173** and forwards `/api/*` to NestJS. Run it on a trusted network during development. NestJS and PostgreSQL bind to `127.0.0.1` by default. For home Wi-Fi use, stop Vite and serve the built dashboard through Nginx as described below.
 
 After changing `prisma/schema.prisma`, run `npm run db:migrate -- --name describe-your-change` to create and apply a named migration, then run `npx prisma generate` to refresh the client. To start over with an empty database, run `docker compose down -v` (this deletes all rows), then `npm run db:up` and `npm run db:migrate`.
 
@@ -44,28 +38,45 @@ To delete all rows but keep the tables, execute this command in a terminal while
 docker compose exec db psql -U workcell -d workcell -c "TRUNCATE crashes, events;"
 ```
 
-## Build and run on your home Wi-Fi
+## Run over HTTPS on your home Wi-Fi
 
-Open Docker Desktop and wait for it to finish starting. From the project root, run `npm ci` if you still need to install dependencies, and `cp .env.example .env` if you haven’t created `.env` yet. Stop `npm run dev` if it’s running so the compiled API can use port **3001**.
+Nginx serves the built React files at `/` and forwards `/api/*` to NestJS on `127.0.0.1:3001`. The browser and Android app use the same HTTPS address. Reserve the dashboard computer's LAN IP in your router. The example below uses `192.168.1.100` and port `8443`, which a regular macOS user can bind.
 
-**Terminal 1** · Build the dashboard, start PostgreSQL, and run the compiled API.
+1. From the [certificate repository](https://github.com/MaksimDmitriev/Self-signed-TLS-SSL-Certificate), run `./issue_cert.sh 192.168.1.100` with the dashboard computer's actual IP. This uses the existing CA and creates `robot.crt` and `robot.key` under that IP's directory. Keep the key outside this repository and readable only by the Nginx user. Keep the CA signing key on the issuing computer.
+2. With Docker running, build the dashboard and start NestJS on loopback. Stop `npm run dev` first if it is running.
 
-```sh
-npm run build
-npm run db:up
-npx prisma migrate deploy
-node --env-file=.env server/dist/main.js
-```
+   ```sh
+   [ -f .env ] || cp .env.example .env
+   npm ci
+   npm run build
+   npm run db:up
+   npx prisma migrate deploy
+   API_HOST=127.0.0.1 PORT=3001 node --env-file=.env server/dist/main.js
+   ```
 
-The build type-checks both applications and writes the frontend to `client/dist` and the backend to `server/dist`. The migration command applies any pending database migrations before the API starts.
+3. In another terminal install Nginx (`brew install nginx` on macOS). Copy the example configuration and edit the copy.
 
-**Terminal 2** · From the same project folder, serve the built frontend with Vite’s preview server.
+   ```sh
+   mkdir -p "$HOME/.workcell-dashboard"
+   cp deploy/nginx.conf.example "$HOME/.workcell-dashboard/nginx.conf"
+   ```
 
-```sh
-npx vite preview --config client/vite.config.mts --host 0.0.0.0
-```
+   Replace `DASHBOARD_IP` with the IP in the certificate, `DASHBOARD_DIST_PATH` with the absolute path to this repository's `client/dist`, and `CERTIFICATE_PATH` and `PRIVATE_KEY_PATH` with the two issued file paths. Replace `MIME_TYPES_PATH` with the path to Nginx's `mime.types` file, usually `$(brew --prefix)/etc/nginx/mime.types` on macOS or `/etc/nginx/mime.types` on Linux.
 
-Open **http://localhost:4173** on the host, or open the **Network** URL printed by Vite on a phone connected to the same Wi-Fi. The preview server forwards `/api` requests to the backend on port **3001**. Keep Docker Desktop and both terminals running while you use the dashboard. To pick up code changes, stop both processes, rebuild, and start them again.
+   ```sh
+   nginx -t -p "$HOME/.workcell-dashboard/" -c nginx.conf
+   nginx -p "$HOME/.workcell-dashboard/" -c nginx.conf -g 'daemon off;'
+   ```
+
+### Verify from another LAN device
+
+- Trust the CA's public `root.crt` in the browser's trust store. Open `https://192.168.1.100:8443/` and check that both Events and Crashes load without a certificate warning. For a command-line check, run `curl --cacert /path/to/root.crt https://192.168.1.100:8443/api/crashes`.
+- In Android, use the app build that trusts the existing CA for the dashboard IP and sends both kinds of telemetry over HTTPS. Set the dashboard IP and port to `192.168.1.100` and `8443` in Settings, including when upgrading from a saved port of `3001`. Send a test crash and an event from the phone, then refresh the corresponding dashboard pages and check for both records.
+- From that other LAN device, `curl --connect-timeout 3 http://192.168.1.100:3001/api/crashes` should fail to connect. The dashboard API has no login, so keep port `8443` on your trusted LAN.
+
+### Renew the dashboard certificate
+
+Before expiry, move the existing IP output directory to a private location and run `./issue_cert.sh` again with the same IP and CA. Install the new certificate and key at the configured paths, validate with `nginx -t -p "$HOME/.workcell-dashboard/" -c nginx.conf`, then reload with `nginx -p "$HOME/.workcell-dashboard/" -c nginx.conf -s reload`. Clients can keep trusting the same `root.crt`.
 
 ## The architecture
 
@@ -97,33 +108,37 @@ The proxy forwards browser requests to the backend. This keeps the frontend code
 The diagram shows how the Android app connects to the robot and the dashboard API. The devices share the same home Wi-Fi, and your router assigns their addresses. The IP addresses shown are examples.
 
 ```text
-                        Wi-Fi router 192.168.1.1
-                 ┌──────────────┼──────────────────┐
-                 │              │                  │
-        Robot 192.168.1.2   Phone 192.168.1.3   Computer 192.168.1.4
-        ┌───────────────┐   ┌──────────────┐   ┌───────────────────────────────┐
-        │ Robot API     │◀──│ Android app  │──▶│ Dashboard API (NestJS)  :3001 │
-        │ :8000         │   └──────────────┘   │        │                      │
-        └───────────────┘    commands → robot  │        ▼ 127.0.0.1:5432       │
-                             events, → computer│ PostgreSQL (Docker)           │
-                             crashes           │                               │
-                                               │ Dashboard page (Vite)   :5173 │
-                                               │  ▲ opened in a browser        │
-                                               └───────────────────────────────┘
+                                   Shared home Wi-Fi
+
+Robot 192.168.1.107           Phone                                  Dashboard computer 192.168.1.100
+┌─────────────────────┐       ┌───────────────┐                      ┌────────────────────────────────────────┐
+│                     │       │               │  Crashes and events  │   ┌────────────────────────────────┐   │
+│ Robot API           │◀──────│ Android app   │─────────────────────────▶│ Nginx · HTTPS :8443            │   │
+│ HTTPS :8000         │       │               │                      │   │                                │   │
+└─────────────────────┘       └───────────────┘                      │   │ / serves the React dashboard   │   │
+  HTTPS robot commands        ┌───────────────┐  Dashboard and data  │   │ /api/* → NestJS over loopback  │   │
+                              │ Browser       │─────────────────────────▶│                                │   │
+                              │               │                      │   └────────────────────────────────┘   │
+                              │               │                      │                   ▼                    │
+                              └───────────────┘                      │   ┌────────────────────────────────┐   │
+                                                                     │   │ NestJS · 127.0.0.1:3001        │   │
+                                                                     │   └────────────────────────────────┘   │
+                                                                     │                   ▼                    │
+                                                                     │   ┌────────────────────────────────┐   │
+                                                                     │   │ PostgreSQL · 127.0.0.1:5432    │   │
+                                                                     │   └────────────────────────────────┘   │
+                                                                     └────────────────────────────────────────┘
 ```
 
-The IP address picks the device; the port picks the program on that device. `127.0.0.1` always means "this same device".
+Nginx, NestJS, and PostgreSQL run on the dashboard computer.
 
-| From | To | Address | What |
-|---|---|---|---|
-| Phone app | Robot API | `192.168.1.2:8000` | Move commands and reading the robot's state |
-| Phone app | Dashboard API | `192.168.1.4:3001/api/crashes` | Crash reports, sent when the app starts |
-| Phone app | Dashboard API | `192.168.1.4:3001/api/events` | App activity events |
-| A browser on any device | Dashboard page | `192.168.1.4:5173` (or `127.0.0.1:5173` on this computer) | Showing the dashboard |
-| Dashboard page | Dashboard API | `/api/...`, forwarded by Vite to `127.0.0.1:3001` | Reading crashes and events |
-| Dashboard API | PostgreSQL | `127.0.0.1:5432` | Storing and reading rows |
-
-Only the API talks to PostgreSQL, and they run on the same computer. See [Who can reach it](#who-can-reach-it) for what is open to the network.
+| From | To | Example address |
+|---|---|---|
+| Android app | Robot HTTPS API | `https://192.168.1.107:8000` |
+| Browser | Nginx dashboard | `https://192.168.1.100:8443/` |
+| Browser and Android app | Telemetry API through Nginx | `https://192.168.1.100:8443/api/…` |
+| Nginx | NestJS on the dashboard computer | `http://127.0.0.1:3001/api/…` |
+| NestJS | PostgreSQL on the dashboard computer | `127.0.0.1:5432` |
 
 ## Why these tools?
 

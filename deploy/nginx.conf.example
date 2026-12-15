@@ -1,0 +1,31 @@
+pid nginx.pid;
+error_log stderr;
+
+events {}
+
+http {
+    include "MIME_TYPES_PATH";
+    default_type application/octet-stream;
+    access_log /dev/stdout;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    server {
+        listen DASHBOARD_IP:8443 ssl;
+        server_name DASHBOARD_IP;
+        ssl_certificate "CERTIFICATE_PATH";
+        ssl_certificate_key "PRIVATE_KEY_PATH";
+
+        root "DASHBOARD_DIST_PATH";
+        index index.html;
+
+        location /api/ {
+            proxy_pass http://127.0.0.1:3001;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        location / {
+            try_files $uri $uri/ =404;
+        }
+    }
+}
