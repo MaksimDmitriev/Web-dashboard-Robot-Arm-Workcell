@@ -68,6 +68,10 @@ Nginx serves the built React files at `/` and forwards `/api/*` to NestJS on `12
    nginx -p "$HOME/.workcell-dashboard/" -c nginx.conf -g 'daemon off;'
    ```
 
+### Restore the Nginx configuration
+
+A backup of `~/.workcell-dashboard/nginx.conf` is in the `.workcell-dashboard` subfolder of the [project’s Google Drive folder](https://drive.google.com/drive/folders/1swx2Kdf8nzsvWqeWB_8O44uJwS3p4XQ3). Restore the file to `~/.workcell-dashboard/nginx.conf`, check the LAN IP and local paths, and run the configuration test above before starting Nginx. The TLS certificate and private key must be available separately at the configured paths.
+
 ### Verify from another LAN device
 
 - Trust the CA's public `root.crt` in the browser's trust store. Open `https://192.168.1.100:8443/` and check that both Events and Crashes load without a certificate warning. For a command-line check, run `curl --cacert /path/to/root.crt https://192.168.1.100:8443/api/crashes`.
