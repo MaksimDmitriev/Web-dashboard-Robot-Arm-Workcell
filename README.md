@@ -1,6 +1,19 @@
 # Robot Arm Workcell Dashboard
 
-This web dashboard is part of a full-stack robotics project that includes a frontend, a [backend](https://github.com/MaksimDmitriev/MasterPi-Hiwonder-Robot-Arm-Workcell), a robot arm workcell, and an [Android app](https://github.com/MaksimDmitriev/Mobile-Robot-Arm-Workcell), with an iOS app planned. It has two sections:
+This project lets you control a Hiwonder MasterPi robot arm from an Android
+phone. The app sends commands to a server running on the robot, so you can move
+the arm manually or run an automated pick-and-place cycle. The app also sends
+events and crash reports to a web dashboard for troubleshooting.
+
+This repository contains the web dashboard and the API that receives and stores
+app reports. An iOS app is planned.
+
+Related repositories
+
+- [Android app](https://github.com/MaksimDmitriev/Mobile-Robot-Arm-Workcell)
+- [Robot server](https://github.com/MaksimDmitriev/MasterPi-Hiwonder-Robot-Arm-Workcell)
+
+The dashboard has two sections.
 
 - **Events:** activity reported by the mobile apps, with a `params` column for event-specific key-value pairs.
 - **Crashes:** crash reports from the Android/iOS apps. Send test reports through the API (see [API reference](#api-reference)).
