@@ -1,6 +1,6 @@
 # Robot Arm Workcell Dashboard
 
-This web dashboard is part of a full-stack robotics project that includes a frontend, a backend, a robot arm workcell, and an Android app, with an iOS app planned. It has two sections:
+This web dashboard is part of a full-stack robotics project that includes a frontend, a [backend](https://github.com/MaksimDmitriev/MasterPi-Hiwonder-Robot-Arm-Workcell), a robot arm workcell, and an [Android app](https://github.com/MaksimDmitriev/Mobile-Robot-Arm-Workcell), with an iOS app planned. It has two sections:
 
 - **Events:** activity reported by the mobile apps, with a `params` column for event-specific key-value pairs.
 - **Crashes:** crash reports from the Android/iOS apps. Send test reports through the API (see [API reference](#api-reference)).
